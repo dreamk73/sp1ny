@@ -61,15 +61,20 @@ class SpectrogramPlotWidget(DataWidget):
         self._imageItem.setImage(self._spectrum_extractor._spectrum)
         self._imageItem.setTransform(tr)
 
-        # Set the limits to focus the rendering
+        # Set the limits to focus the rendering (the image spans [min freq, max freq])
+        min_freq, max_freq = self._spectrum_extractor._cutoff
         self._plotItem.setLimits(
             minYRange=0,
-            maxYRange=self._spectrum_extractor._spectrum.shape[1] * y_scale,
-            yMin=0,
-            yMax=self._spectrum_extractor._spectrum.shape[1] * y_scale,
+            maxYRange=max_freq - min_freq,
+            yMin=min_freq,
+            yMax=max_freq,
             xMin=0,
             xMax=self._spectrum_extractor._frameshift * 0.001 * self._spectrum_extractor._spectrum.shape[0],
         )
+
+        # NOTE: set explicitly, as the range derived from the image transform suffers from rounding
+        #       errors (e.g. 5.7e-14 instead of 0) which hides the extreme tick labels
+        self._plotItem.setYRange(min_freq, max_freq, padding=0)
 
         # Re-apply the colormap
         if self._ticks is not None:

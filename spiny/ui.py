@@ -14,7 +14,6 @@ import importlib
 import pkgutil
 
 # spiny internal packages
-from .gui.theme import define_palette
 from .gui.utils import cmapToColormap
 from .gui.helpers.widgets import ExtendedComboBox
 from .core.wav.visualisation import WavDock
@@ -500,8 +499,7 @@ class GUIVisu(QtWidgets.QMainWindow):
 
 def build_gui(app, frameshift):
 
-    # Generate application
-    define_palette(app)
+    # Generate application (NOTE: the palette is defined in spiny.main, before any widget creation)
     win = GUIVisu(frameshift)
     win.setWindowTitle("SpINY")
 

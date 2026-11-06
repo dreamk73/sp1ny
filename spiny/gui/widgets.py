@@ -171,8 +171,8 @@ class DataWidget(pg.GraphicsLayoutWidget):
 
         # A _plotItem area (ViewBox + axes) for displaying the image
         self._plotItem = SelectablePlotItem()
-        # NOTE: small top margin so that the top tick label of the left axis is not clipped
-        self._plotItem.setContentsMargins(0, 8, 0, 0)
+        # NOTE: small top/bottom margins so that the extreme tick labels of the left axis are not clipped
+        self._plotItem.setContentsMargins(0, 8, 0, 8)
 
         # Item for displaying image data
         self._imageItem = pg.ImageItem()

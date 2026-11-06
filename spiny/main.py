@@ -32,6 +32,12 @@ else:
 APP.setOrganizationName("SpINY")  # used by QSettings to store user preferences
 APP.setApplicationName("SpINY")
 
+# NOTE: the theme (including pyqtgraph's foreground/background) has to be defined before any
+#       widget is created, and some widgets are created when the spiny modules are imported
+from spiny.gui.theme import define_palette  # noqa: E402
+
+define_palette(APP)
+
 try:
     from spiny.annotations import load_annotations
     from spiny.ui import build_gui
