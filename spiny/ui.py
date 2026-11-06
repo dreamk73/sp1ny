@@ -326,8 +326,21 @@ class GUIVisu(QtWidgets.QMainWindow):
         # Setup the toolbar
         ##########################################
         player_toolbar = self.addToolBar("Player")
+        # NOTE: not movable, so that the side panel toggle stays in the top right corner
+        player_toolbar.setMovable(False)
         self._player_widget = PlayerControllerWidget()
         player_toolbar.addWidget(self._player_widget)
+
+        # Triangle button (right end of the toolbar) to hide/show the side panel
+        spacer = QtWidgets.QWidget()
+        spacer.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
+        player_toolbar.addWidget(spacer)
+        self._side_panel_button = QtWidgets.QToolButton()
+        self._side_panel_button.setAutoRaise(True)
+        self._side_panel_button.clicked.connect(
+            lambda: self.setSidePanelVisible(not self._side_panel.isVisibleTo(self))
+        )
+        player_toolbar.addWidget(self._side_panel_button)
 
         # Space: play (the selection if any) / stop
         # NOTE: text fields keep receiving the space character, Qt gives them priority over shortcuts
@@ -444,7 +457,11 @@ class GUIVisu(QtWidgets.QMainWindow):
         ##########################################
         main_layout = QtWidgets.QHBoxLayout()
         main_layout.addLayout(left_layout, 9)
-        main_layout.addLayout(right_layout, 3)
+        self._side_panel = QtWidgets.QWidget()
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        self._side_panel.setLayout(right_layout)
+        main_layout.addWidget(self._side_panel, 3)
+        self.setSidePanelVisible(True)
 
         ##########################################
         # Set the window layout
@@ -472,6 +489,12 @@ class GUIVisu(QtWidgets.QMainWindow):
             self._pane_actions[name] = action
 
         self._view_menu.addSeparator()
+        self._side_panel_action = QtGui.QAction("Side &panel", self, checkable=True)
+        self._side_panel_action.setChecked(True)
+        self._side_panel_action.toggled.connect(self.setSidePanelVisible)
+        self._view_menu.addAction(self._side_panel_action)
+
+        self._view_menu.addSeparator()
         heights_action = QtGui.QAction("Pane &heights...", self)
         heights_action.triggered.connect(lambda: PaneHeightsDialog(area, self).exec())
         self._view_menu.addAction(heights_action)
@@ -496,6 +519,16 @@ class GUIVisu(QtWidgets.QMainWindow):
         # NOTE: Ctrl+O was "Open wav...": the zoom (Praat) takes precedence
         self.openAction.setShortcut(QtGui.QKeySequence())
 
+    def setSidePanelVisible(self, visible):
+        self._side_panel.setVisible(visible)
+        # The triangle points to where the panel goes
+        self._side_panel_button.setArrowType(
+            QtCore.Qt.ArrowType.RightArrow if visible else QtCore.Qt.ArrowType.LeftArrow
+        )
+        self._side_panel_button.setToolTip("Hide the side panel" if visible else "Show the side panel")
+        if self._side_panel_action.isChecked() != visible:
+            self._side_panel_action.setChecked(visible)
+
     def resetPanes(self):
         area = self._visualisation_area
         for name, action in self._pane_actions.items():
@@ -510,6 +543,7 @@ class GUIVisu(QtWidgets.QMainWindow):
             action.setChecked(visible)
         heights = {name: settings.value(f"panes/{name}/height", h, type=int) for name, h in area.paneHeights().items()}
         area.setPaneHeights(heights, settings.value("panes/fit_to_window", True, type=bool))
+        self.setSidePanelVisible(settings.value("window/side_panel_visible", True, type=bool))
 
     def savePaneSettings(self):
         area = self._visualisation_area
@@ -518,6 +552,7 @@ class GUIVisu(QtWidgets.QMainWindow):
             settings.setValue(f"panes/{name}/visible", area.isPaneVisible(name))
             settings.setValue(f"panes/{name}/height", height)
         settings.setValue("panes/fit_to_window", area.fitToWindow())
+        settings.setValue("window/side_panel_visible", self._side_panel.isVisibleTo(self))
 
     def showEvent(self, ev):
         super().showEvent(ev)
