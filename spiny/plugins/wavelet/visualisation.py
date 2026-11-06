@@ -78,7 +78,3 @@ class WaveletPlotWidget(DataWidget):
 
         if self._ticks is not None:
             self.setTicks(self._ticks)
-
-    def setTicks(self, ticks):
-        self._ticks = ticks
-        self._histItem.gradient.restoreState({"mode": "rgb", "ticks": ticks})

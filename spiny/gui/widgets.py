@@ -147,9 +147,8 @@ class CollapsibleBox(QtWidgets.QWidget):
 class DataWidget(pg.GraphicsLayoutWidget):
     """Helper to define a Refined Data area visualisation
 
-    The widget is composed of two items:
-      - the HistogramLUTItem on top to have a refined control of the contrast
-      - the SelectablePlotItem to visualise the data
+    The widget contains a SelectablePlotItem rendering the data as an image. The colormap is applied
+    directly to the image (no colour bar is displayed) and the levels follow the data range.
 
     As for PlotWidget, a set of methods specific to PlotItem are accessible directly from the widget
     """
@@ -157,7 +156,7 @@ class DataWidget(pg.GraphicsLayoutWidget):
     def __init__(self, parent=None) -> None:
         """Initialisation of the widget
 
-        It creates place holders for the two items and hook the
+        It creates the plot and image items and hooks the
         methods to the plotItem
 
         Parameters
@@ -172,21 +171,17 @@ class DataWidget(pg.GraphicsLayoutWidget):
 
         # A _plotItem area (ViewBox + axes) for displaying the image
         self._plotItem = SelectablePlotItem()
-        self._plotItem.setContentsMargins(0, 0, 0, 0)
+        # NOTE: small top margin so that the top tick label of the left axis is not clipped
+        self._plotItem.setContentsMargins(0, 8, 0, 0)
 
         # Item for displaying image data
         self._imageItem = pg.ImageItem()
         self._plotItem.addItem(self._imageItem)
 
-        # Contrast/color control
-        self._histItem = pg.HistogramLUTItem(orientation="horizontal")
-        self._histItem.vb.setMaximumHeight(10)
-        self._histItem.gradient.setMaximumHeight(10)
-        self._histItem.setImageItem(self._imageItem)
-        self.addItem(self._histItem)
-
-        self.nextRow()
         self.addItem(self._plotItem)
+
+        # NOTE: needed to conserve the colormap
+        self._ticks = None
 
         for m in [
             "addItem",
@@ -211,3 +206,9 @@ class DataWidget(pg.GraphicsLayoutWidget):
             "getAxis",
         ]:
             setattr(self, m, getattr(self._plotItem, m))
+
+    def setTicks(self, ticks):
+        """Apply a colormap given as a list of (position, RGBA color) ticks to the image"""
+        self._ticks = ticks
+        positions, colors = zip(*ticks)
+        self._imageItem.setColorMap(pg.ColorMap(positions, colors))

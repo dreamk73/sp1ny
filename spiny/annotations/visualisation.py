@@ -43,6 +43,8 @@ class AnnotationDock(Dock):
         self.widget = QtWidgets.QWidget()
         self.vbox = QtWidgets.QVBoxLayout()
         self.vbox.setContentsMargins(0, 0, 0, 0)
+        # Stack the (fixed height) tiers at the top when the pane has spare room
+        self.vbox.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
 
         self.widget.setLayout(self.vbox)
         self.addWidget(self.scroll)

@@ -64,11 +64,6 @@ class RawDataPlotWidget(DataWidget):
             xMax=self._data_extractor._frameshift * 0.001 * self._data_extractor._data.shape[0],
         )
 
-        # Update the ticks and the histogram
+        # Re-apply the colormap
         if self._ticks is not None:
             self.setTicks(self._ticks)
-
-    def setTicks(self, ticks):
-        self._ticks = ticks
-        self._histItem.gradient.restoreState({"mode": "rgb", "ticks": ticks})
-        # self._histItem.setLevels(self._spectrum_extractor._spectrum_.min(), self.data.max())

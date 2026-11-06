@@ -71,11 +71,6 @@ class SpectrogramPlotWidget(DataWidget):
             xMax=self._spectrum_extractor._frameshift * 0.001 * self._spectrum_extractor._spectrum.shape[0],
         )
 
-        # Update the ticks and the histogram
+        # Re-apply the colormap
         if self._ticks is not None:
             self.setTicks(self._ticks)
-
-    def setTicks(self, ticks):
-        self._ticks = ticks
-        self._histItem.gradient.restoreState({"mode": "rgb", "ticks": ticks})
-        # FIXME: self._histItem.plot.setLogMode(False, True)
