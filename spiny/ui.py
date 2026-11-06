@@ -111,7 +111,7 @@ class VisualisationArea(DockArea):
         # Pane management
         self.panes = {
             "Waveform": self._dock_wav,
-            "Data": self._dock_coef,
+            "Spectrogram": self._dock_coef,
             "Pitch": self._dock_pitch,
             "Annotations": self._dock_annotation,
         }
@@ -119,11 +119,14 @@ class VisualisationArea(DockArea):
         self._fit_to_window = True
         self._dock_pitch.hide()
 
+        # Loading/adding/removing tiers changes the height the annotation pane needs
+        self._dock_annotation.sigTiersChanged.connect(self.applyPaneHeights)
+
     ##########################################
     # Pane visibility and heights
     ##########################################
     MIN_PANE_HEIGHT = 40
-    DEFAULT_PANE_HEIGHTS = {"Waveform": 150, "Data": 300, "Pitch": 150, "Annotations": 120}
+    DEFAULT_PANE_HEIGHTS = {"Waveform": 200, "Spectrogram": 150, "Pitch": 150, "Annotations": 120}
 
     def isPaneVisible(self, name):
         # NOTE: isHidden() reflects the explicit flag, even before the window is shown
@@ -153,11 +156,21 @@ class VisualisationArea(DockArea):
         self._fit_to_window = fit_to_window
         self.applyPaneHeights()
 
+    def paneMinimumHeight(self, name):
+        """The annotation pane must always be tall enough to show all the tiers"""
+        if name == "Annotations":
+            return max(self._dock_annotation.requiredHeight(), self.MIN_PANE_HEIGHT)
+        return self.MIN_PANE_HEIGHT
+
+    def _effectivePaneHeight(self, name):
+        return max(self._pane_heights[name], self.paneMinimumHeight(name))
+
     def applyPaneHeights(self):
         """Apply the stored heights to the visible panes.
 
         In "fit to window" mode, the heights are used as proportions. Otherwise, the area gets
         exactly the height required by the panes (the enclosing scroll area takes care of overflow).
+        In both modes, a pane never gets less than its minimum height (see paneMinimumHeight).
         """
         splitter = self._paneSplitter()
         visible = [n for n in self.panes if self.isPaneVisible(n)]
@@ -169,21 +182,51 @@ class VisualisationArea(DockArea):
             self.setMaximumHeight(16777215)  # QWIDGETSIZE_MAX (not exported by PySide6)
         else:
             margin = max(self.height() - splitter.height(), 0)
-            total = sum(self._pane_heights[n] for n in visible) + splitter.handleWidth() * (len(visible) - 1)
-            self.setFixedHeight(total + margin)
+            total = sum(self._effectivePaneHeight(n) for n in visible)
+            self.setFixedHeight(total + splitter.handleWidth() * (len(visible) - 1) + margin)
 
         # Let the new geometry propagate before distributing the space between panes
         QtCore.QTimer.singleShot(0, self._applySplitterSizes)
+
+    def _fitPaneHeights(self, names, available):
+        """Scale the stored heights to the available space, without going below the minimum heights"""
+        heights = {}
+        remaining = list(names)
+        while remaining:
+            total = sum(self._pane_heights[n] for n in remaining)
+            scaled = {n: available * self._pane_heights[n] / total for n in remaining}
+            too_small = [n for n in remaining if scaled[n] < self.paneMinimumHeight(n)]
+            if not too_small:
+                heights.update({n: int(h) for n, h in scaled.items()})
+                break
+            for n in too_small:
+                heights[n] = self.paneMinimumHeight(n)
+                available -= heights[n]
+                remaining.remove(n)
+
+        # Give the rounding leftovers to the largest pane which is not at its minimum
+        flexible = [n for n in names if heights[n] > self.paneMinimumHeight(n)]
+        if flexible:
+            heights[max(flexible, key=heights.get)] += max(available - sum(heights[n] for n in remaining), 0)
+        return heights
 
     def _applySplitterSizes(self):
         splitter = self._paneSplitter()
         if splitter is None:
             return
+        visible = [n for n in self.panes if self.isPaneVisible(n)]
+        if self._fit_to_window:
+            available = splitter.height() - splitter.handleWidth() * (len(visible) - 1)
+            heights = self._fitPaneHeights(visible, available)
+        else:
+            heights = {n: self._effectivePaneHeight(n) for n in visible}
+
         sizes = splitter.sizes()
-        for name, dock in self.panes.items():
-            index = splitter.indexOf(dock)
-            if index >= 0 and self.isPaneVisible(name):
-                sizes[index] = self._pane_heights[name]
+        for name in visible:
+            index = splitter.indexOf(self.panes[name])
+            sizes[index] = heights[name]
+            # When the window is resized, only the panes other than the annotations grow/shrink
+            splitter.setStretchFactor(index, 0 if name == "Annotations" else 1)
         splitter.setSizes(sizes)
 
     def _paneSplitter(self):

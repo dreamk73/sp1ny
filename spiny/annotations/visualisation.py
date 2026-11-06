@@ -17,6 +17,9 @@ class AnnotationDock(Dock):
 
     """
 
+    TIER_HEIGHT = 60  # in pixels
+    sigTiersChanged = QtCore.Signal()
+
     def __init__(self, name, size, wav_plot):
         """
         Parameters
@@ -44,7 +47,8 @@ class AnnotationDock(Dock):
         self.widget.setLayout(self.vbox)
         self.addWidget(self.scroll)
 
-        self.scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        # NOTE: as needed, so that the tiers keep the same width (hence time scale) as the other panes
+        self.scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setWidgetResizable(True)
         self.scroll.setWidget(self.widget)
@@ -104,6 +108,18 @@ class AnnotationDock(Dock):
             w.setXLink(self._wav_plot)
             w.getAxis("left").setTicks([])
             w.getAxis("left").setWidth(50)  # FIXME: hardcoded
+            w.setFixedHeight(self.TIER_HEIGHT)
+
+        self.sigTiersChanged.emit()
+
+    def requiredHeight(self):
+        """Height needed to show all the tiers without scrolling"""
+        n_tiers = self.vbox.count()
+        if n_tiers == 0:
+            return 0
+        margins = self.vbox.contentsMargins()
+        content = n_tiers * self.TIER_HEIGHT + (n_tiers - 1) * self.vbox.spacing() + margins.top() + margins.bottom()
+        return content + 2 * self.scroll.frameWidth()
 
     @property
     def tiers_dict(self):
