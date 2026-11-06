@@ -2,7 +2,7 @@ import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
 from pyqtgraph.dockarea import Dock
 
-from spiny.gui.items import SegmentItem
+from spiny.gui.items import SegmentItem, TimeNavigationViewBox
 from .model import Annotation
 from spiny.core import player
 
@@ -53,6 +53,8 @@ class AnnotationDock(Dock):
         self.scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setWidgetResizable(True)
+        # NOTE: no frame, so that the tiers have exactly the same position/width as the other panes
+        self.scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         self.scroll.setWidget(self.widget)
 
         self._tiers_dict = dict()
@@ -137,6 +139,8 @@ class TierPlot(pg.PlotWidget):
 
     def __init__(self, *args, tier_name="", model=None, handle_segment, **kwargs):
         assert model is not None
+        # Same wheel/trackpad navigation as the other panes
+        kwargs.setdefault("viewBox", TimeNavigationViewBox())
         super().__init__(*args, **kwargs)
         self.getViewBox().setBackgroundColor((0, 0, 0, 25))  # FIXME: harcoded
         self._tier_name = tier_name

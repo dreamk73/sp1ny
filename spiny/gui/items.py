@@ -192,7 +192,42 @@ class SegmentItem(pg.LinearRegionItem):
         self._segment.end_time = self.lines[1].getXPos()
 
 
-class SelectableViewBox(pg.ViewBox):
+class TimeNavigationViewBox(pg.ViewBox):
+    """ViewBox where wheel/trackpad gestures navigate along the time axis
+
+    - a swipe (in any direction) or the mouse wheel scrolls in time
+    - Cmd (macOS) / Ctrl (other platforms) + swipe or wheel zooms in time
+    """
+
+    # Fraction of the visible duration scrolled per mouse-wheel notch
+    WHEEL_STEP_FRACTION = 0.1
+
+    def wheelEvent(self, ev, axis=None):
+        if not self.state["mouseEnabled"][0]:
+            ev.ignore()
+            return
+
+        # NOTE: on macOS, Qt maps the Cmd key to ControlModifier
+        if ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier:
+            super().wheelEvent(ev, axis=0)
+            return
+
+        pixel_delta = ev.pixelDelta()
+        if not pixel_delta.isNull():
+            # Trackpad: follow the fingers. Both directions scroll in time: swiping towards the
+            # left or the top moves forward in time (Qt already applies the "natural scrolling" setting)
+            shift = -(pixel_delta.x() + pixel_delta.y()) * self.viewPixelSize()[0]
+        else:
+            # Mouse wheel: 120 units per notch, scrolling down moves forward in time
+            (x_min, x_max), _ = self.viewRange()
+            shift = -ev.delta() / 120 * self.WHEEL_STEP_FRACTION * (x_max - x_min)
+
+        self.translateBy(x=shift)
+        ev.accept()
+        self.sigRangeChangedManually.emit([True, False])
+
+
+class SelectableViewBox(TimeNavigationViewBox):
     """Viewbox with region selection support (for playback and zoom)
 
     Attributes
