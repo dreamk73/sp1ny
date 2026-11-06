@@ -3,7 +3,7 @@ import pyqtgraph as pg
 from pyqtgraph.Qt import QtGui, QtWidgets
 
 # SpINY
-from spiny.gui.items import SelectablePlotItem
+from spiny.gui.items import SelectablePlotItem, SelectionRegion
 
 
 class SpectrogramPraatPlotWidget(pg.PlotWidget):
@@ -74,6 +74,7 @@ class SpectrogramPraatPlotWidget(pg.PlotWidget):
         self.plotItem = SelectablePlotItem()
         self.plotItem.getViewBox().addItem(self._img)
         self.setCentralItem(self.plotItem)
+        self.plotItem.getViewBox().addItem(SelectionRegion(), ignoreBounds=True)  # shared selection
 
         if self._ticks is not None:
             self.setTicks(self._ticks)

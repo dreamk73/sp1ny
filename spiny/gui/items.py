@@ -1,8 +1,6 @@
-from typing import Optional
-from spiny.core.segment import Segment
 import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore, QtGui
-from spiny.core import player
+from spiny.core import player, selection
 
 
 ###############################################################################
@@ -24,6 +22,8 @@ class SelectablePlotItem(pg.PlotItem):
         kwargs["viewBox"] = vb
         super().__init__(**kwargs)
         vb.setParentItem(self)
+        # No auto-range ("A") button: the panes are linked in time, a per-pane reset would be confusing
+        self.hideButtons()
 
 
 class LinkedInfiniteLine(pg.InfiniteLine):
@@ -228,101 +228,56 @@ class TimeNavigationViewBox(pg.ViewBox):
 
 
 class SelectableViewBox(TimeNavigationViewBox):
-    """Viewbox with region selection support (for playback and zoom)
+    """Viewbox driving the shared time selection (spiny.core.selection)
 
-    Attributes
-    ----------
-    wav : tuple(np.array, int)
-        The signal information as loaded using librosa.
-        The tuple contain an array of samples and the sample rate.
-
-    _select : bool
-        flag to indicate used to avoid conflicts between region selection and other mouse events
-
-    _dragPoint : SegmentItem
-        Handle to save the highlighted region
+    - drag: select a time interval
+    - click: clear the selection
+    - shift + drag: pan
     """
 
     def __init__(self, lock_y_axis=False, *args, **kwargs):
         """
         Parameters
         ----------
-        args : TODO
-            remaining arguments
+        lock_y_axis : bool
+            If True, zooming never affects the y axis
 
-        kwargs : keyword arguments
-            Used to transmit values to pg.plotItem. *The keyword viewBox is ignored*
+        args, kwargs :
+            Transmitted to pg.ViewBox
         """
 
         super().__init__(*args, **kwargs)
-        self._dragPoint: Optional[SegmentItem] = None
-        self._select = False
 
         self.setMouseEnabled(x=True, y=lock_y_axis)
         self._lock_y_axis = lock_y_axis
 
     def mouseDragEvent(self, ev):
-        """The item dragging event handler.
-
-        It adds the creation of an highlighted region if shift is activated.
+        """Dragging selects a time interval; shift + dragging pans
 
         Parameters
         ----------
         ev : pg.MouseDragEvent
-
         """
-        # Check which key is pressde
-        modifier_pressed = ev.modifiers()
-
-        # Ignore any event while selecting the region
-        if not self._select:
-            if modifier_pressed == QtCore.Qt.KeyboardModifier.ShiftModifier:
-                super().mouseDragEvent(ev)
-                return
-
-        # Start to define the region
-        if ev.isStart():
-            # Compute start position
-            start_pos = ev.buttonDownPos()
-            start = self.mapToView(start_pos).x()
-
-            # Compute end position
-            end_pos = ev.pos()
-            end = self.mapToView(end_pos).x()
-
-            # Check
-            if self._dragPoint is not None:
-                self._dragPoint.setRegion((start, end))
-            else:
-                segment: Segment = Segment(start, end)
-                self._dragPoint = SegmentItem(segment)
-                self.parentWidget().addItem(self._dragPoint)
-
-            self._select = True
-
-        # Finish
-        elif ev.isFinish():
-            self._select = False
-
-        # Definition of the region in progress
-        elif self._dragPoint is not None:
-            # Compute start position
-            start_pos = ev.buttonDownPos()
-            start = self.mapToView(start_pos).x()
-
-            # Compute end position
-            end_pos = ev.pos()
-            end = self.mapToView(end_pos).x()
-
-            # Update region
-            self._dragPoint.setRegion((start, end))
-
-        else:
-            ev.ignore()
+        if ev.button() != QtCore.Qt.MouseButton.LeftButton:
+            super().mouseDragEvent(ev)
             return
 
-        # Indicate that the event has been accepted and everything has been done
+        if ev.modifiers() == QtCore.Qt.KeyboardModifier.ShiftModifier:
+            super().mouseDragEvent(ev)
+            return
+
+        start = self.mapToView(ev.buttonDownPos()).x()
+        end = self.mapToView(ev.pos()).x()
+        selection.set(start, end)
         ev.accept()
+
+    def mouseClickEvent(self, ev):
+        """A simple left click clears the selection (right click still opens the context menu)"""
+        if ev.button() == QtCore.Qt.MouseButton.LeftButton and not ev.double():
+            selection.clear()
+            ev.accept()
+            return
+        super().mouseClickEvent(ev)
 
     def scaleBy(self, s=None, center=None, x=None, y=None):
         """
@@ -365,6 +320,49 @@ class SelectableViewBox(TimeNavigationViewBox):
         else:
             self.setRange(QtCore.QRectF(tl, br), padding=0)
 
-    def removeSegment(self):
-        self.parentWidget().removeItem(self._dragPoint)
-        self._dragPoint = None
+
+class SelectionRegion(pg.LinearRegionItem):
+    """Overlay rendering the shared selection in a pane
+
+    In interactive panes, the edges of the selection can be dragged to adjust it. In non-interactive
+    panes (e.g. the annotation tiers), the overlay ignores the mouse so the items below stay clickable.
+    """
+
+    BRUSH = (255, 170, 0, 80)
+    PEN = (230, 130, 0, 255)
+
+    def __init__(self, interactive=True):
+        super().__init__(
+            values=(0, 0),
+            brush=pg.mkBrush(self.BRUSH),
+            hoverBrush=pg.mkBrush(self.BRUSH),
+            pen=pg.mkPen(self.PEN, width=1),
+            hoverPen=pg.mkPen(self.PEN, width=3),
+            movable=interactive,
+        )
+        # Drawn over the other items (the annotations have an opaque background)
+        self.setZValue(1000)
+
+        if interactive:
+            # Only the edges can be dragged: dragging inside the selection starts a new one
+            self.movable = False
+            self.sigRegionChanged.connect(self._onUserChange)
+        else:
+            for item in [self] + self.lines:
+                item.setAcceptedMouseButtons(QtCore.Qt.MouseButton.NoButton)
+                item.setAcceptHoverEvents(False)
+
+        selection.sigChanged.connect(self._onSelectionChanged)
+        self._onSelectionChanged(selection.range)
+
+    def _onSelectionChanged(self, time_range):
+        if time_range is None:
+            self.hide()
+            return
+        self.blockSignals(True)
+        self.setRegion(time_range)
+        self.blockSignals(False)
+        self.show()
+
+    def _onUserChange(self):
+        selection.set(*self.getRegion())

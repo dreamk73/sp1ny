@@ -2,9 +2,9 @@ import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
 from pyqtgraph.dockarea import Dock
 
-from spiny.gui.items import SegmentItem, TimeNavigationViewBox
+from spiny.gui.items import SegmentItem, SelectionRegion, TimeNavigationViewBox
 from .model import Annotation
-from spiny.core import player
+from spiny.core import player, selection
 
 
 class AnnotationDock(Dock):
@@ -149,6 +149,8 @@ class TierPlot(pg.PlotWidget):
         self.keyPressed.connect(self.on_key)
         self.scene().sigMouseClicked.connect(self.mouse_clicked)
         self._start_pos = None
+        self.getViewBox().addItem(SelectionRegion(interactive=False), ignoreBounds=True)  # shared selection
+        self.getPlotItem().hideButtons()  # no auto-range ("A") button, as in the other panes
 
         self.threshold = 50  # FIXME: hardcoded threshold  # Minimum size in pixels for region to be drawn
         self.linear_regions = []
@@ -353,6 +355,7 @@ class AnnotationItem(SegmentItem):
         elif (ev.buttons() == QtCore.Qt.MouseButton.LeftButton) and (not ev.double()):
             ev.accept()
             self.select()
+            selection.set(self._segment.start_time, self._segment.end_time)
 
     def select(self):
         if self._handle_edit is None:

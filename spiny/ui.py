@@ -21,6 +21,7 @@ from .core.wav import controller as audio_controller
 from .annotations.visualisation import AnnotationDock
 from .core import DataDock
 from .core import player
+from .core import selection
 from .core.wav import PlayerControllerWidget
 from .core import plugin_entry_dict
 from .annotations import controller as annotation_controller
@@ -290,13 +291,21 @@ class GUIVisu(QtWidgets.QMainWindow):
         # Setup the toolbar
         ##########################################
         player_toolbar = self.addToolBar("Player")
-        player_widget = PlayerControllerWidget()
-        player_toolbar.addWidget(player_widget)
+        self._player_widget = PlayerControllerWidget()
+        player_toolbar.addWidget(self._player_widget)
+
+        # Space: play (the selection if any) / stop
+        # NOTE: text fields keep receiving the space character, Qt gives them priority over shortcuts
+        play_shortcut = QtGui.QShortcut(QtGui.QKeySequence(QtCore.Qt.Key.Key_Space), self)
+        play_shortcut.activated.connect(self._player_widget.togglePlayStop)
 
         ##########################################
         # Setup the status bar
         ##########################################
         self.statusbar = self.statusBar()
+        self._selection_label = QtWidgets.QLabel("")
+        self.statusbar.addWidget(self._selection_label)
+        selection.sigChanged.connect(self._updateSelectionLabel)
         self._filename_label = QtWidgets.QLabel(player._filename)
         self.statusbar.addPermanentWidget(self._filename_label)
 
@@ -468,6 +477,13 @@ class GUIVisu(QtWidgets.QMainWindow):
     def closeEvent(self, ev):
         self.savePaneSettings()
         super().closeEvent(ev)
+
+    def _updateSelectionLabel(self, time_range):
+        if time_range is None:
+            self._selection_label.setText("")
+        else:
+            start, end = time_range
+            self._selection_label.setText(f"Selection: {start:.3f} - {end:.3f} s  (duration {end - start:.3f} s)")
 
     def openFile(self):
         options = QtWidgets.QFileDialog.Option.DontUseNativeDialog

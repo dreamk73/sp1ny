@@ -17,7 +17,7 @@ import pyqtgraph as pg
 from pyqtgraph.Qt import QtWidgets, QtGui, QtCore
 
 # SpINY
-from spiny.gui.items import SelectablePlotItem
+from spiny.gui.items import SelectablePlotItem, SelectionRegion
 
 ###############################################################################
 # Classes
@@ -177,6 +177,7 @@ class DataWidget(pg.GraphicsLayoutWidget):
         # Item for displaying image data
         self._imageItem = pg.ImageItem()
         self._plotItem.addItem(self._imageItem)
+        self._plotItem.getViewBox().addItem(SelectionRegion(), ignoreBounds=True)  # shared selection
 
         self.addItem(self._plotItem)
 

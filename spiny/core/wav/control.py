@@ -7,6 +7,7 @@ import sounddevice as sd
 # SpINY
 from pyqtgraph.Qt import QtCore, QtWidgets
 from .player import player
+from ..selection import selection
 
 
 class PlayerControllerWidget(QtWidgets.QWidget):
@@ -93,8 +94,18 @@ class PlayerControllerWidget(QtWidgets.QWidget):
         print(f"{float(position) / player._sampling_rate}", end="\r")
 
     def play(self):
-        # Play subpart
-        player.play()
+        # Play the selection if there is one, the whole signal otherwise
+        if selection.range is not None:
+            start, end = selection.range
+            player.play(start=start, end=end)
+        else:
+            player.play()
+
+    def togglePlayStop(self):
+        if player._is_playing:
+            self.stop()
+        else:
+            self.play()
 
     def pause(self):
         # Play subpart
