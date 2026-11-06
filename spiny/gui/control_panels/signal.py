@@ -14,7 +14,7 @@ LICENSE
 """
 
 # Plotting & rendering
-from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
+from pyqtgraph.Qt import QtCore, QtWidgets
 
 
 class EqWidget(QtWidgets.QGroupBox):
@@ -47,15 +47,19 @@ class EqSlider(QtWidgets.QWidget):
     def __init__(self, lower_freq, upper_freq, parent=None):
         super().__init__(parent=parent)
         self._verticalLayout = QtWidgets.QVBoxLayout(self)
-        self._label = QtGui.QLabel(self)
+        self._label = QtWidgets.QLabel(self)
         self._verticalLayout.addWidget(self._label)
         self._horizontalLayout = QtWidgets.QHBoxLayout()
-        spacerItem = QtWidgets.QSpacerItem(0, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        spacerItem = QtWidgets.QSpacerItem(
+            0, 20, QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Minimum
+        )
         self._horizontalLayout.addItem(spacerItem)
-        self._slider = QtGui.QSlider(self)
-        self._slider.setOrientation(QtCore.Qt.Vertical)
+        self._slider = QtWidgets.QSlider(self)
+        self._slider.setOrientation(QtCore.Qt.Orientation.Vertical)
         self._horizontalLayout.addWidget(self._slider)
-        spacerItem1 = QtWidgets.QSpacerItem(0, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        spacerItem1 = QtWidgets.QSpacerItem(
+            0, 20, QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Minimum
+        )
         self._horizontalLayout.addItem(spacerItem1)
         self._verticalLayout.addLayout(self._horizontalLayout)
         self.resize(self.sizeHint())
@@ -63,7 +67,7 @@ class EqSlider(QtWidgets.QWidget):
         self._slider.setMinimum(-120)
         self._slider.setMaximum(0)
         self._slider.setValue(0)
-        self._slider.setTickPosition(QtGui.QSlider.TicksBelow)
+        self._slider.setTickPosition(QtWidgets.QSlider.TickPosition.TicksBelow)
         self._slider.setTickInterval(10)  # FIXME: hardcoded
 
         self._lower_freq = lower_freq

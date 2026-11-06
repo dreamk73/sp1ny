@@ -19,4 +19,4 @@ except ModuleNotFoundError:
     logger = logging.getLogger()
 
     cur_file = os.path.dirname(__file__)
-    logger.warn(f"Couldn't load the module \"{cur_file}\". This is not a blocker but this module won't be available")
+    logger.warning(f"Couldn't load the module \"{cur_file}\". This is not a blocker but this module won't be available")

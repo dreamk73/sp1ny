@@ -17,5 +17,5 @@ except ModuleNotFoundError as ex:
     import logging
 
     logger = logging.getLogger()
-    logger.warn("Couldn't load the module, activate debug mode to see the reason")
+    logger.warning("Couldn't load the module, activate debug mode to see the reason")
     logger.debug(str(ex))

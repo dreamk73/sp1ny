@@ -31,7 +31,7 @@ class SpectrumExtractor:
             framelength < self._fft_length
         ), f"The framelength ({framelength} samples) has to be less than the FFT length ({self._fft_length} samples)"
 
-        sp = librosa.core.stft(
+        sp = librosa.stft(
             player._wav[:, 0],
             n_fft=self._fft_length * 2,
             hop_length=frameshift,

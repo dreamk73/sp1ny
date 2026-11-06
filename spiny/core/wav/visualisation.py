@@ -60,7 +60,7 @@ class WavPlotWidget(pg.PlotWidget):
             **kwargs,
         )
         self.setCentralItem(self.plotItem)
-        color = QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.Text)
+        color = QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.ColorRole.Text)
         self.plotItem.plot(
             x, player._wav.squeeze(), pen=color
         )  # FIXME: duplicate things, find a way to get rid of this!

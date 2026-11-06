@@ -2,13 +2,13 @@
 # See https://pre-commit.com/hooks.html for more hooks
 repos:
   - repo: https://github.com/psf/black
-    rev: 22.6.0
+    rev: 26.10.1
     hooks:
       - id: black
         args: [--safe]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.3.0
+    rev: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -16,10 +16,10 @@ repos:
       - id: check-added-large-files
         args: ['--maxkb=1024']
       - id: debug-statements
-        language_version: python3
+        language_version: python3.12
 
   - repo: https://github.com/PyCQA/flake8
-    rev: 4.0.1
+    rev: 7.5.0
     hooks:
       - id: flake8
-        language_version: python3
+        language_version: python3.12

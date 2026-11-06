@@ -34,8 +34,8 @@ class WaveletController(DataController):
         box_layout.addWidget(self.createTierList())
 
         scroll = QtWidgets.QScrollArea()
-        # scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOn)
-        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        # scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidgetResizable(True)
 
         configuration_widget = QtWidgets.QWidget()
@@ -80,12 +80,12 @@ class WaveletController(DataController):
         # self.max_f0.textChanged.connect(self.onF0Changed)
 
         # Voicing
-        self.voicing = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.voicing = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
         self.voicing.setSliderPosition(50)  # self.configuration["f0"]["voicing_threshold"])
         # self.voicing.valueChanged.connect(self.onF0Changed)
 
         # Harmonics
-        self.harmonics = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.harmonics = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
         self.harmonics.setSliderPosition(50)
         self.harmonics.setVisible(False)
         # self.harmonics.valueChanged.connect(self.onF0Changed)
@@ -171,7 +171,7 @@ class WaveletController(DataController):
 
         # Signal tier
         self.signalTiers = QtWidgets.QListWidget()
-        self.signalTiers.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.signalTiers.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         # NOTE: self.signalTiers.clicked.connect(self.onSignalRate)
 
         # Signal rate
@@ -244,7 +244,7 @@ class WaveletController(DataController):
         groupBox.setToolTip(
             "Interpolation between Mexican Hat wavelet (left) and Gaussian filter / scale-space (right)."
         )
-        self.weight = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self.weight = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
         self.weight.sliderReleased.connect(self.onWeightChanged)
 
         hbox = QtWidgets.QVBoxLayout()

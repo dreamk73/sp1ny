@@ -35,9 +35,9 @@ class RawDataPlotWidget(DataWidget):
 
         """
         super().__init__(parent)
-        color = QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.Base)
+        color = QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.ColorRole.Base)
         self.setBackground(color)
-        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         self.enableMouse(False)
 
         # Save reference to data

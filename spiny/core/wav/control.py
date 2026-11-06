@@ -67,7 +67,7 @@ class PlayerControllerWidget(QtWidgets.QWidget):
         self._lVolume = QtWidgets.QLabel("100%", self)
         self._lVolume.setAlignment(QtCore.Qt.AlignmentFlag.AlignVCenter)
         self._lVolume.setMinimumWidth(80)
-        self._sVolume = QtWidgets.QSlider(QtCore.Qt.Horizontal)
+        self._sVolume = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
         self._sVolume.setRange(0, 100)
         self._sVolume.setValue(100)
         self._sVolume.setTracking(True)
@@ -136,7 +136,7 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
         # Prepare scrollbar
         scroll = QtWidgets.QScrollArea()
-        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidgetResizable(True)
 
         # Generate the necessary widgets
@@ -223,12 +223,16 @@ class EqSlider(QtWidgets.QWidget):
         self._label = QtWidgets.QLabel(self)
         self._verticalLayout.addWidget(self._label)
         self._horizontalLayout = QtWidgets.QHBoxLayout()
-        spacerItem = QtWidgets.QSpacerItem(0, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        spacerItem = QtWidgets.QSpacerItem(
+            0, 20, QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Minimum
+        )
         self._horizontalLayout.addItem(spacerItem)
         self._slider = QtWidgets.QSlider(self)
-        self._slider.setOrientation(QtCore.Qt.Vertical)
+        self._slider.setOrientation(QtCore.Qt.Orientation.Vertical)
         self._horizontalLayout.addWidget(self._slider)
-        spacerItem1 = QtWidgets.QSpacerItem(0, 20, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        spacerItem1 = QtWidgets.QSpacerItem(
+            0, 20, QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Minimum
+        )
         self._horizontalLayout.addItem(spacerItem1)
         self._verticalLayout.addLayout(self._horizontalLayout)
         self.resize(self.sizeHint())
@@ -236,7 +240,7 @@ class EqSlider(QtWidgets.QWidget):
         self._slider.setMinimum(-120)
         self._slider.setMaximum(0)
         self._slider.setValue(0)
-        self._slider.setTickPosition(QtWidgets.QSlider.TicksBelow)
+        self._slider.setTickPosition(QtWidgets.QSlider.TickPosition.TicksBelow)
         self._slider.setTickInterval(10)  # FIXME: hardcoded
 
         self._lower_freq = lower_freq

@@ -12,15 +12,24 @@ We are making all the effort we can to improve this prototype to obtain a stable
 
 ## Pre-requisites
 
-It is necesary to have Qt and PortAudio installed on your system.
+- Python 3.12 or newer
+- On Linux, PortAudio must be installed (e.g. `sudo apt install libportaudio2`). On macOS and Windows it ships with the `sounddevice` wheel.
+
+Qt is provided by the `PySide6` wheel, so no system Qt is needed.
 
 ## Installation
 
-To install Sp1NY, simply clone the repository and use pip:
+Clone the repository, create a virtual environment and install with pip (or [uv](https://docs.astral.sh/uv/)):
 
 ```sh
-pip install -e .
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e .              # core
+pip install -e ".[plugins]"   # + Praat spectrogram and wavelet plugins
+pip install -e ".[dev]"       # + pre-commit, black, flake8
 ```
+
+A conda alternative is provided: `conda env create -f environment.yml`.
 
 ## Running examples
 

@@ -1,80 +1,60 @@
 [build-system]
-requires = ["poetry_core>=1.0.0"]
+requires = ["poetry-core>=2.0.0"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.poetry]
+[project]
 name = "SpINY"
 version = "0.1"
-authors = [
-  "Sébastien Le Maguer <lemagues@tcd.ie>",
-  "Mark Anderson <lemagues@tcd.ie>"
-]
 description = "Speech vIsualisation and aNnotation in pYthon"
 readme = "README.md"
+license = "MIT"
+authors = [
+  { name = "Sébastien Le Maguer", email = "lemagues@tcd.ie" },
+  { name = "Mark Anderson", email = "andersm3@tcd.ie" },
+]
+requires-python = ">=3.12"
 classifiers = [
-  'Development Status :: 4 - Beta',
-  # Audience
-  'Intended Audience :: Science/Research',
-  # Topics
-  'Topic :: Multimedia :: Sound/Audio :: Speech',
-  'Topic :: Scientific/Engineering :: Information Analysis',
-  'Topic :: Scientific/Engineering :: Visualization',
-  # Pick your license as you wish
-  'License :: OSI Approved :: MIT License',
-  # Python version (FIXME: fix the list of python version based on travis results)
-  'Programming Language :: Python :: 3',
-  'Programming Language :: Python :: 3.7',
-  'Programming Language :: Python :: 3.8',
-  'Programming Language :: Python :: 3.9',
-  'Programming Language :: Python :: 3.10',
-  'Programming Language :: Python :: 3.11',
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Topic :: Scientific/Engineering :: Visualization",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+  # Qt / plotting
+  "PySide6>=6.8",
+  "pyqtgraph>=0.13.7",
+  "matplotlib>=3.9",
+  "numpy>=2.0",
+  # Audio
+  "librosa>=0.10.2",
+  "sounddevice>=0.5",
+  # Annotations
+  "tgt>=1.5",
+  "ipapy>=0.0.9",
 ]
 
-[tool.poetry.dependencies]
-# Python
-python = ">=3.8, <3.12"
-# QT/Plotting
-matplotlib = "*"
-pyqtgraph = ">=0.13.1"
-PySide6 = "*"
-# Audio
-librosa = ">=0.10.0"
-pyaudio = "*"
-sounddevice = "*"
-# Annotations
-tgt = "*"
-ipapy = "*"
-# Plugins
-praat-parselmouth = { version = "*", optional = true }
-wavelet_prosody_toolkit = { git = "https://github.com/asuni/wavelet_prosody_toolkit", optional = true }
-# Dev
-pre-commit = { version = "*", optional = true }
+[project.optional-dependencies]
+plugins = [
+  "praat-parselmouth>=0.4.5",
+  "wavelet_prosody_toolkit @ git+https://github.com/asuni/wavelet_prosody_toolkit",
+]
+dev = ["pre-commit", "black", "flake8"]
 
-[tool.poetry.scripts]
+[project.scripts]
 spiny = "spiny.main:main"
-
-[tool.poetry.extras]
-plugins = ["praat-parselmouth", "wavelet_prosody_toolkit"]
-dev = ["pre-commit"]
 
 [project.urls]
 "Homepage" = "https://github.com/sigmedia/spiny-toolkit"
 "Bug Tracker" = "https://github.com/sigmedia/spiny-toolkit/issues"
 
+[tool.poetry]
+packages = [{ include = "spiny" }]
+
 [tool.black]
 line-length = 120
-target-version = ['py38', 'py39', 'py310', 'py311']
+target-version = ["py312"]
 include = '\.pyi?$'
-exclude = '''
-/(
-  \.toml
-  |\.sh
-  |\.git
-  |\.ini
-  |Dockerfile
-  |Jenkinfile
-)/
-'''
-
-[tool.flake8]
-max-line-length = 120

@@ -73,7 +73,7 @@ class Player(metaclass=Singleton):
 
         # Load the wav data
         self._filename = filename
-        wav_data, self._sampling_rate = librosa.core.load(filename, sr=self._device_samplerate)
+        wav_data, self._sampling_rate = librosa.load(filename, sr=self._device_samplerate)
         self.setWavData(wav_data)
 
     def play(self, wav_data=None, start=0, end=-1):

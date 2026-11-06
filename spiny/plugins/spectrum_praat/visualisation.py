@@ -44,9 +44,9 @@ class SpectrogramPraatPlotWidget(pg.PlotWidget):
             arguments passed to pg.PlotWidget
 
         """
-        color = QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.Base)
+        color = QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.ColorRole.Base)
         pg.GraphicsView.__init__(self, parent, background=color)
-        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Expanding)
         self.enableMouse(False)
 
         self._spectrum_extractor = spectrum_extractor

@@ -175,7 +175,7 @@ class SegmentItem(pg.LinearRegionItem):
         # Check which key is pressed
         modifier_pressed = ev.modifiers()
 
-        if (ev.buttons() == QtCore.Qt.LeftButton) and ev.double():
+        if (ev.buttons() == QtCore.Qt.MouseButton.LeftButton) and ev.double():
             if modifier_pressed == QtCore.Qt.KeyboardModifier.ControlModifier:
                 player.play(start=self._segment.start_time, end=self._segment.end_time)
             elif modifier_pressed == QtCore.Qt.KeyboardModifier.ShiftModifier:

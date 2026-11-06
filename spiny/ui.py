@@ -174,7 +174,7 @@ class GUIVisu(QtWidgets.QMainWindow):
         tabs = QtWidgets.QTabWidget()
         tab1 = QtWidgets.QWidget()
         tabs.addTab(tab1, "Data/Visualization")
-        self._control_layout = QtWidgets.QVBoxLayout(self)
+        self._control_layout = QtWidgets.QVBoxLayout()
 
         # Populate the list of plugins
         self._plugin_list = ExtendedComboBox(self)
@@ -259,8 +259,7 @@ class GUIVisu(QtWidgets.QMainWindow):
         self.selectColorMap(self._cmap_list.currentText())
 
     def openFile(self):
-        options = QtWidgets.QFileDialog.Options()
-        options |= QtWidgets.QFileDialog.DontUseNativeDialog
+        options = QtWidgets.QFileDialog.Option.DontUseNativeDialog
         # NOTE: how to concatente filters: "All Files (*);;Wav Files (*.wav)"
         filename, _ = QtWidgets.QFileDialog.getOpenFileName(
             self, "Loading wav file", "", "Wav Files (*.wav)", options=options

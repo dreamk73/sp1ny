@@ -79,7 +79,7 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
         # Prepare scrollbar
         scroll = QtWidgets.QScrollArea()
-        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidgetResizable(True)
 
         # Generate the necessary widgets
@@ -164,8 +164,8 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
         # Add the list
         self._list_tiers_widget = QtWidgets.QListWidget(tier_box)
-        self._list_tiers_widget.setSelectionMode(QtWidgets.QAbstractItemView.MultiSelection)
-        self._list_tiers_widget.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
+        self._list_tiers_widget.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.MultiSelection)
+        self._list_tiers_widget.setDragDropMode(QtWidgets.QAbstractItemView.DragDropMode.InternalMove)
         self._list_tiers_widget.model().rowsMoved.connect(self._update_order)
         tier_box_layout.addWidget(self._list_tiers_widget)
         tier_box.setLayout(tier_box_layout)
@@ -281,10 +281,10 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         lay = QtWidgets.QGridLayout()
 
         for j, cur_unicode in enumerate(IPA_CHARS):
-            if type(cur_unicode) == IPAConsonant:
+            if type(cur_unicode) is IPAConsonant:
                 label = QLabelClickable("{}".format(cur_unicode))
                 label.clicked.connect(self.onIPAInsert)
-                label.setAlignment(QtCore.Qt.AlignCenter)
+                label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 label.setToolTip(" ".join(cur_unicode.descriptors))
 
                 # setting background color to label when mouse hover over it
@@ -303,11 +303,11 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
         j = -1
         for cur_unicode in IPA_CHARS:
-            if type(cur_unicode) == IPAVowel:
+            if type(cur_unicode) is IPAVowel:
                 j += 1
                 label = QLabelClickable("{}".format(cur_unicode))
                 label.clicked.connect(self.onIPAInsert)
-                label.setAlignment(QtCore.Qt.AlignCenter)
+                label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 label.setToolTip(" ".join(cur_unicode.descriptors))
 
                 # setting background color to label when mouse hover over it
@@ -326,12 +326,12 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
         j = -1
         for cur_unicode in IPA_CHARS:
-            if type(cur_unicode) == IPADiacritic:
+            if type(cur_unicode) is IPADiacritic:
                 j += 1
                 label = QLabelClickable("{}".format(cur_unicode))
                 label.clicked.connect(self.onIPAInsert)
                 label.setFont(QtGui.QFont("Arial", 16))
-                label.setAlignment(QtCore.Qt.AlignCenter)
+                label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 label.setToolTip(" ".join(cur_unicode.descriptors))
 
                 # setting background color to label when mouse hover over it
@@ -350,12 +350,12 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
         j = -1
         for cur_unicode in IPA_CHARS:
-            if type(cur_unicode) == IPASuprasegmental:
+            if type(cur_unicode) is IPASuprasegmental:
                 j += 1
                 label = QLabelClickable("{}".format(cur_unicode))
                 label.clicked.connect(self.onIPAInsert)
                 label.setFont(QtGui.QFont("Arial", 16))
-                label.setAlignment(QtCore.Qt.AlignCenter)
+                label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 label.setToolTip(" ".join(cur_unicode.descriptors))
 
                 # setting background color to label when mouse hover over it
@@ -373,25 +373,25 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         return ipa_box
 
     def _load_annotation_file(self):
-        options = QtWidgets.QFileDialog.Options()
-        options |= QtWidgets.QFileDialog.DontUseNativeDialog
+        options = QtWidgets.QFileDialog.Option.DontUseNativeDialog
         annotation_file, _ = QtWidgets.QFileDialog.getOpenFileName(
             self._file_box,
             "Load annotation file",
             "",
             "TextGrid Files (*.TextGrid);;HTK Label Files (*.lab);;JSON Files (*.json)",
+            options=options,
         )
         self._wCurrentFile.setText(annotation_file)
         self.loadAnnotations(pathlib.Path(annotation_file))
 
     def _save_annotation_file(self):
-        options = QtWidgets.QFileDialog.Options()
-        options |= QtWidgets.QFileDialog.DontUseNativeDialog
+        options = QtWidgets.QFileDialog.Option.DontUseNativeDialog
         annotation_file, _ = QtWidgets.QFileDialog.getSaveFileName(
             self._file_box,
             "Save annotation file",
             "",
             "TextGrid Files (*.TextGrid);;HTK Label Files (*.lab);;JSON Files (*.json)",
+            options=options,
         )
         an_loader = JSONSerialiser()
         self._wCurrentFile.setText(annotation_file)

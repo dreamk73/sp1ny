@@ -17,7 +17,7 @@ import numpy as np
 
 
 # Utils
-import collections
+import collections.abc
 
 #####################################################################################################
 # Functions
@@ -53,7 +53,7 @@ def cmapToColormap(cmap, nTicks=16, alpha=255):
     # The parameter 'cmap' is a 'matplotlib.colors.LinearSegmentedColormap' instance ...
     if hasattr(cmap, "_segmentdata"):
         colordata = getattr(cmap, "_segmentdata")
-        if ("red" in colordata) and isinstance(colordata["red"], collections.abc.Sequence):
+        if ("red" in colordata) and isinstance(colordata["red"], (collections.abc.Sequence, np.ndarray)):
 
             # collect the color ranges from all channels into one dict to get unique indices
             posDict = {}
@@ -85,10 +85,10 @@ def cmapToColormap(cmap, nTicks=16, alpha=255):
             rgb_list = [[i, posDict[i]] for i in indexList]
 
         # Case #2: a dictionary with 'red'/'green'/'blue' values as functions (e.g. 'gnuplot')
-        elif ("red" in colordata) and isinstance(colordata["red"], collections.Callable):
+        elif ("red" in colordata) and callable(colordata["red"]):
             indices = np.linspace(0.0, 1.0, nTicks)
             luts = [
-                np.clip(np.array(colordata[rgb](indices), dtype=np.float), 0, 1) * 255
+                np.clip(np.array(colordata[rgb](indices), dtype=float), 0, 1) * 255
                 for rgb in ("red", "green", "blue")
             ]
             rgb_list = zip(indices, list(zip(*luts)))

@@ -44,8 +44,8 @@ class AnnotationDock(Dock):
         self.widget.setLayout(self.vbox)
         self.addWidget(self.scroll)
 
-        self.scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOn)
-        self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        self.scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll.setWidgetResizable(True)
         self.scroll.setWidget(self.widget)
 
@@ -120,7 +120,7 @@ class TierPlot(pg.PlotWidget):
     def __init__(self, *args, tier_name="", model=None, handle_segment, **kwargs):
         assert model is not None
         super().__init__(*args, **kwargs)
-        self.getViewBox().setBackgroundColor((0, 0, 0, 25)) # FIXME: harcoded
+        self.getViewBox().setBackgroundColor((0, 0, 0, 25))  # FIXME: harcoded
         self._tier_name = tier_name
         self._model = model
         self._handle_segment = handle_segment
@@ -128,7 +128,7 @@ class TierPlot(pg.PlotWidget):
         self.scene().sigMouseClicked.connect(self.mouse_clicked)
         self._start_pos = None
 
-        self.threshold = 50 # FIXME: hardcoded threshold  # Minimum size in pixels for region to be drawn
+        self.threshold = 50  # FIXME: hardcoded threshold  # Minimum size in pixels for region to be drawn
         self.linear_regions = []
 
         # Initial rendering
@@ -154,8 +154,10 @@ class TierPlot(pg.PlotWidget):
             end = an.end_time
 
             if end >= x_min and start <= x_max:  # Check if within visible range
-                region_width = self.getPlotItem().vb.mapViewToScene(pg.Point(end, 0)).x() - \
-                               self.getPlotItem().vb.mapViewToScene(pg.Point(start, 0)).x()
+                region_width = (
+                    self.getPlotItem().vb.mapViewToScene(pg.Point(end, 0)).x()
+                    - self.getPlotItem().vb.mapViewToScene(pg.Point(start, 0)).x()
+                )
                 if region_width >= self.threshold:  # Check if region is above the size threshold
                     region = AnnotationItem(an, showLabel=True)
                     self.addItem(region)
@@ -166,7 +168,7 @@ class TierPlot(pg.PlotWidget):
         self.keyPressed.emit(event)
 
     def on_key(self, event):
-        if event.key() == QtCore.Qt.Key_Delete:
+        if event.key() == QtCore.Qt.Key.Key_Delete:
             print(self._tier_name)
             handle_item = None
             # Remove item from the view
@@ -194,7 +196,7 @@ class TierPlot(pg.PlotWidget):
 
     def mouse_clicked(self, ev):
         # if (event.modifiers() & QtCore.Qt.ControlModifier) and
-        # (event.button() == QtCore.Qt.LeftButton):
+        # (event.button() == QtCore.Qt.MouseButton.LeftButton):
 
         is_void = True
         items = self.scene().items(ev.scenePos())
@@ -222,7 +224,7 @@ class TierPlot(pg.PlotWidget):
                 if self._tier_name not in self._model.annotations:
                     self._model.annotations[self._tier_name] = []
                 self._model.annotations[self._tier_name].append(annotation)
-                sorted(self._model.annotations[self._tier_name], key=lambda x: x.start_time)
+                self._model.annotations[self._tier_name].sort(key=lambda x: x.start_time)
 
                 # Now add the item
                 an_item = AnnotationItem(annotation, True, self._handle_segment)
@@ -276,7 +278,7 @@ class AnnotationItem(SegmentItem):
             self._text = pg.TextItem(
                 text=self._segment.label,
                 anchor=(0.5, 0.5),
-                color=QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.Text),
+                color=QtWidgets.QApplication.instance().palette().color(QtGui.QPalette.ColorRole.Text),
             )
             self._text.setPos((self._segment.start_time + self._segment.end_time) / 2, 0.5)
             self._text.setParentItem(self)
@@ -290,7 +292,7 @@ class AnnotationItem(SegmentItem):
             the mouse hover event
         """
 
-        if (not ev.isExit()) and ev.acceptDrags(QtCore.Qt.LeftButton):
+        if (not ev.isExit()) and ev.acceptDrags(QtCore.Qt.MouseButton.LeftButton):
             self.setMouseHover(True)
         else:
             self.setMouseHover(False)
@@ -313,7 +315,7 @@ class AnnotationItem(SegmentItem):
         # Check which key is pressed
         modifier_pressed = ev.modifiers()
 
-        if (ev.buttons() == QtCore.Qt.LeftButton) and ev.double():
+        if (ev.buttons() == QtCore.Qt.MouseButton.LeftButton) and ev.double():
             if modifier_pressed == QtCore.Qt.KeyboardModifier.ControlModifier:
                 ev.accept()
                 player.play(start=self._segment.start_time, end=self._segment.end_time)
@@ -326,7 +328,7 @@ class AnnotationItem(SegmentItem):
                 self.parentWidget().setXRange(self._segment.start_time, self._segment.end_time)
                 self._is_zoomed_in = not self._is_zoomed_in
 
-        elif (ev.buttons() == QtCore.Qt.LeftButton) and (not ev.double()):
+        elif (ev.buttons() == QtCore.Qt.MouseButton.LeftButton) and (not ev.double()):
             ev.accept()
             self.select()
 
