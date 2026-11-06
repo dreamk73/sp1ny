@@ -46,3 +46,36 @@ class Selection(QtCore.QObject):
 
 
 selection = Selection()
+
+
+class Cursor(QtCore.QObject):
+    """The time cursor (in seconds): where a click happened, where a boundary gets inserted"""
+
+    # Emitted with the new time or None when the cursor is cleared
+    sigChanged = QtCore.Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        self._time: Optional[float] = None
+
+    @property
+    def time(self) -> Optional[float]:
+        return self._time
+
+    def set(self, time: float) -> None:
+        time = max(float(time), 0.0)
+        if getattr(player, "_wav", None) is not None:
+            time = min(time, player._wav.shape[0] / player._sampling_rate)
+        if time == self._time:
+            return
+        self._time = time
+        self.sigChanged.emit(time)
+
+    def clear(self) -> None:
+        if self._time is None:
+            return
+        self._time = None
+        self.sigChanged.emit(None)
+
+
+cursor = Cursor()

@@ -4,6 +4,6 @@ from .plugin_management import plugin_entry_dict
 
 from .segment import Segment
 from .wav import player
-from .selection import selection
+from .selection import cursor, selection
 
-__all__ = ["DataDock", "DataController", "plugin_entry_dict", "player", "selection", "Segment"]
+__all__ = ["DataDock", "DataController", "plugin_entry_dict", "player", "selection", "cursor", "Segment"]

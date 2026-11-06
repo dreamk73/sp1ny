@@ -1,6 +1,6 @@
 import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore, QtGui
-from spiny.core import player, selection
+from spiny.core import cursor, player, selection
 
 
 ###############################################################################
@@ -230,8 +230,8 @@ class TimeNavigationViewBox(pg.ViewBox):
 class SelectableViewBox(TimeNavigationViewBox):
     """Viewbox driving the shared time selection (spiny.core.selection)
 
-    - drag: select a time interval
-    - click: clear the selection
+    - drag: select a time interval (the cursor goes to its start)
+    - click: place the cursor and clear the selection
     - shift + drag: pan
     """
 
@@ -269,12 +269,14 @@ class SelectableViewBox(TimeNavigationViewBox):
         start = self.mapToView(ev.buttonDownPos()).x()
         end = self.mapToView(ev.pos()).x()
         selection.set(start, end)
+        cursor.set(min(start, end))
         ev.accept()
 
     def mouseClickEvent(self, ev):
-        """A simple left click clears the selection (right click still opens the context menu)"""
+        """A simple left click places the cursor and clears the selection (right click opens the context menu)"""
         if ev.button() == QtCore.Qt.MouseButton.LeftButton and not ev.double():
             selection.clear()
+            cursor.set(self.mapToView(ev.pos()).x())
             ev.accept()
             return
         super().mouseClickEvent(ev)
@@ -366,3 +368,94 @@ class SelectionRegion(pg.LinearRegionItem):
 
     def _onUserChange(self):
         selection.set(*self.getRegion())
+
+
+class CursorLine(pg.InfiniteLine):
+    """Dashed vertical line rendering the shared time cursor (spiny.core.cursor) in a pane"""
+
+    PEN = (0, 120, 255, 220)
+
+    def __init__(self):
+        super().__init__(
+            pos=0, angle=90, movable=False, pen=pg.mkPen(self.PEN, width=1, style=QtCore.Qt.PenStyle.DashLine)
+        )
+        self.setZValue(900)
+        self.setAcceptedMouseButtons(QtCore.Qt.MouseButton.NoButton)
+        self.setAcceptHoverEvents(False)
+        cursor.sigChanged.connect(self._onCursorChanged)
+        self._onCursorChanged(cursor.time)
+
+    def _onCursorChanged(self, time):
+        if time is None:
+            self.hide()
+        else:
+            self.setValue(time)
+            self.show()
+
+
+class ViewSpanningItem(pg.GraphicsObject):
+    """Base class of the items painting in device coordinates over the whole visible part of a view box"""
+
+    def boundingRect(self):
+        vb = self.getViewBox()
+        return QtCore.QRectF() if vb is None else vb.viewRect()
+
+    def viewRangeChanged(self):
+        self.prepareGeometryChange()
+        self.update()
+
+
+class BoundaryOverlay(ViewSpanningItem):
+    """Thin vertical lines showing the boundaries of the selected annotation tier in a (signal) pane"""
+
+    SELECTED_PEN = (220, 0, 0, 255)
+
+    def __init__(self, color=(70, 70, 70, 150)):
+        super().__init__()
+        # NOTE: lazy import (spiny.annotations depends on this module)
+        from spiny.annotations.editing import editor
+
+        self._editor = editor
+        self._pen = pg.mkPen(color, width=1)
+        self._selected_pen = pg.mkPen(self.SELECTED_PEN, width=2)
+        self.setZValue(800)
+        self.setAcceptedMouseButtons(QtCore.Qt.MouseButton.NoButton)
+        self.setAcceptHoverEvents(False)
+        editor.sigChanged.connect(self.update)
+        editor.sigSelectionChanged.connect(self.update)
+
+    def paint(self, painter, *args):
+        vb = self.getViewBox()
+        editor = self._editor
+        if vb is None or not self.isVisible() or editor.model is None or editor.selected_tier is None:
+            return
+        if editor.selected_tier not in editor.model.annotations or editor.selected_tier in editor.model.ignored:
+            return
+
+        (x_min, x_max), (y_min, y_max) = vb.viewRange()
+        times = editor.boundariesIn(editor.selected_tier, x_min, x_max)
+        transform = painter.transform()
+        top = transform.map(QtCore.QPointF(x_min, y_max)).y()
+        bottom = transform.map(QtCore.QPointF(x_min, y_min)).y()
+        top, bottom = min(top, bottom), max(top, bottom)
+
+        painter.save()
+        painter.resetTransform()
+        painter.setPen(self._pen)
+        selected = editor.selected_boundary
+        for t in times:
+            x = transform.map(QtCore.QPointF(t, 0)).x()
+            if selected is not None and abs(t - selected) < 1e-6:
+                painter.setPen(self._selected_pen)
+                painter.drawLine(QtCore.QLineF(x, top, x, bottom))
+                painter.setPen(self._pen)
+            else:
+                painter.drawLine(QtCore.QLineF(x, top, x, bottom))
+        painter.restore()
+
+
+def addPaneOverlays(view_box, boundary_color=(70, 70, 70, 150)):
+    """Add the overlays shared by the signal panes: selection, cursor and annotation boundaries"""
+    view_box.addItem(SelectionRegion(), ignoreBounds=True)
+    view_box.addItem(CursorLine(), ignoreBounds=True)
+    view_box.addItem(BoundaryOverlay(boundary_color), ignoreBounds=True)

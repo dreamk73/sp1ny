@@ -6,7 +6,8 @@ from ipapy.ipachar import IPAConsonant, IPASuprasegmental, IPADiacritic, IPAVowe
 from collections import OrderedDict
 
 from ..gui.widgets import CollapsibleBox
-from .model import AnnotationSet
+from .editing import editor
+from .model import Annotation, AnnotationSet
 from .visualisation import AnnotationDock
 from .io.htk_lab import HTKLabelSerialiser
 from .io.textgrid import TextGridSerialiser
@@ -71,6 +72,7 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         self._model: AnnotationSet = AnnotationSet({}, set())
         self._view: Optional[AnnotationDock] = None
         self._list_registered_modules = set()
+        self._annotation_file: Optional[pathlib.Path] = None
 
         # Create the main layout
         box_layout = QtWidgets.QVBoxLayout()
@@ -83,7 +85,6 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         scroll.setWidgetResizable(True)
 
         # Generate the necessary widgets
-        self._current_annotation = None
         self._file_box = self._generate_file_box()
         self._info_box = self._generate_general_box()
         self._tier_box = self._generate_tier_box()
@@ -106,6 +107,11 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         # Finalize the layout
         self.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
         self.addWidget(scroll)
+
+        # Keep the information panel and the views in sync with the editor
+        editor.sigSelectionChanged.connect(self._refreshInfoBox)
+        editor.sigChanged.connect(self._refreshInfoBox)
+        editor.sigStructureChanged.connect(self._structureChanged)
 
     @property
     def list_registered_modules(self) -> Set:
@@ -174,19 +180,17 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         return tier_box
 
     def _toggle_tier(self):
-        # Remove from the model
-        for idx, item in enumerate(self._list_tiers_widget.selectedItems()):
+        # NOTE: hiding a tier is a view setting, it is not part of the undo history
+        for item in self._list_tiers_widget.selectedItems():
             item.toggleHidden()
             if item.isHidden():
                 item.setBackground(QtGui.QBrush(ControlLayout.UNSELECTED_COLOR))
                 self._model.ignored.add(item.text())
-                self.view.tiers_dict[item.text()].plotItem.setVisible(False)
             else:
                 item.setBackground(QtGui.QBrush(ControlLayout.DEFAULT_COLOR))
-                self._model.ignored.remove(item.text())
-                self.view.tiers_dict[item.text()].plotItem.setVisible(True)
-
+                self._model.ignored.discard(item.text())
             item.setSelected(False)
+        self.resetView()
 
     def _update_order(self):
         new_order = OrderedDict()
@@ -195,36 +199,41 @@ class ControlLayout(QtWidgets.QVBoxLayout):
             new_order[item.text()] = self._model.annotations[item.text()]
             item.setSelected(False)
 
-        self._model.annotations = new_order
-
-        self.resetView()
+        if list(new_order) != list(self._model.annotations):
+            editor.checkpoint()
+            self._model.annotations = new_order
+            self.resetView()
 
     def _remove_tiers(self):
+        names = [item.text() for item in self._list_tiers_widget.selectedItems()]
+        if not names:
+            return
 
-        # Remove from the model
-        list_index = []
-        for item in self._list_tiers_widget.selectedItems():
-            print("===========")
-            print(item.text())
-            del self._model.annotations[item.text()]
-            list_index.append(self._list_tiers_widget.row(item))
+        editor.checkpoint()
+        for name in names:
+            del self._model.annotations[name]
+            self._model.ignored.discard(name)
+        if editor.selected_tier not in self._model.annotations:
+            editor.selectTier(next(iter(self._model.annotations), None))
 
-        while list_index:
-            idx = list_index.pop()
-            self._list_tiers_widget.takeItem(idx)
-
+        self.updateTierList()
         self.resetView()
 
     def _add_tier(self):
         tier_name, ok = QtWidgets.QInputDialog.getText(self._tier_box, "New tier", "Enter the name of the tier:")
+        tier_name = tier_name.strip()
+        if not ok or not tier_name:
+            return
+        if tier_name in self._model.annotations:
+            QtWidgets.QMessageBox.warning(self._tier_box, "New tier", f'A tier named "{tier_name}" already exists.')
+            return
 
-        if ok:
-            self._model.annotations[tier_name] = []
-            item = QListWidgetItemHideable(self._list_tiers_widget)
-            item.setText(tier_name)
-            item.setBackground(QtGui.QBrush(ControlLayout.DEFAULT_COLOR))
-            self.resetView()
-            self._list_tiers_widget.addItem(item)
+        # A new tier is a single empty interval covering the whole signal
+        editor.checkpoint()
+        self._model.annotations[tier_name] = [Annotation(0.0, editor.duration(), "")]
+        editor.selectTier(tier_name)
+        self.updateTierList()
+        self.resetView()
 
     # TODO: this is hardcore for nothing
     #       needs to just find the item which changed instead of going through everything
@@ -245,7 +254,7 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         l1 = QtWidgets.QLabel("Start Time (s)")
         self._wStartTime = QtWidgets.QLineEdit("-1")
         # self._wStartTime.setEnabled(False)
-        self._wStartTime.textEdited.connect(self.onTimeEdited)
+        self._wStartTime.editingFinished.connect(self.onTimeEdited)
         annotation_info_box_layout.addWidget(l1, 1, 0)
         annotation_info_box_layout.addWidget(self._wStartTime, 1, 1)
 
@@ -253,14 +262,14 @@ class ControlLayout(QtWidgets.QVBoxLayout):
         l2 = QtWidgets.QLabel("End Time (s)")
         self._wEndTime = QtWidgets.QLineEdit("-1")
         # self._wEndTime.setEnabled(False)
-        self._wEndTime.textEdited.connect(self.onTimeEdited)
+        self._wEndTime.editingFinished.connect(self.onTimeEdited)
         annotation_info_box_layout.addWidget(l2, 2, 0)
         annotation_info_box_layout.addWidget(self._wEndTime, 2, 1)
 
         # Label
         l3 = QtWidgets.QLabel("Label")
         self._wLabel = QtWidgets.QLineEdit("<unknown>")
-        self._wLabel.textEdited.connect(self.onLabelEdited)
+        self._wLabel.editingFinished.connect(self.onLabelEdited)
         annotation_info_box_layout.addWidget(l3, 3, 0)
         annotation_info_box_layout.addWidget(self._wLabel, 3, 1)
 
@@ -372,70 +381,151 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
         return ipa_box
 
+    FILE_FILTERS = "TextGrid Files (*.TextGrid);;HTK Label Files (*.lab);;JSON Files (*.json)"
+    SERIALISERS = {".textgrid": TextGridSerialiser, ".lab": HTKLabelSerialiser, ".json": JSONSerialiser}
+
+    @classmethod
+    def serialiserFor(cls, annotation_file: pathlib.Path):
+        serialiser = cls.SERIALISERS.get(annotation_file.suffix.lower())
+        if serialiser is None:
+            raise ValueError(f"Unknown annotation format: {annotation_file.name} (TextGrid, HTK .lab or JSON)")
+        return serialiser()
+
+    def confirmDiscardChanges(self, parent=None) -> bool:
+        """Ask the user what to do with unsaved changes; returns False if the current action has to be cancelled"""
+        if not editor.dirty:
+            return True
+        answer = QtWidgets.QMessageBox.question(
+            parent or self._file_box,
+            "Unsaved annotation changes",
+            "The annotations have been modified. Do you want to save the changes?",
+            QtWidgets.QMessageBox.StandardButton.Save
+            | QtWidgets.QMessageBox.StandardButton.Discard
+            | QtWidgets.QMessageBox.StandardButton.Cancel,
+            QtWidgets.QMessageBox.StandardButton.Save,
+        )
+        if answer == QtWidgets.QMessageBox.StandardButton.Save:
+            return self.save(parent)
+        return answer == QtWidgets.QMessageBox.StandardButton.Discard
+
     def _load_annotation_file(self):
+        if not self.confirmDiscardChanges():
+            return
         options = QtWidgets.QFileDialog.Option.DontUseNativeDialog
         annotation_file, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self._file_box,
-            "Load annotation file",
-            "",
-            "TextGrid Files (*.TextGrid);;HTK Label Files (*.lab);;JSON Files (*.json)",
-            options=options,
+            self._file_box, "Load annotation file", "", self.FILE_FILTERS, options=options
         )
-        self._wCurrentFile.setText(annotation_file)
-        self.loadAnnotations(pathlib.Path(annotation_file))
+        if not annotation_file:
+            return
+        try:
+            self.loadAnnotations(pathlib.Path(annotation_file))
+        except Exception as ex:
+            QtWidgets.QMessageBox.critical(self._file_box, "Load annotation file", str(ex))
+
+    def save(self, parent=None) -> bool:
+        """Save to the current file; returns False if the annotations have not been saved
+
+        HTK label files are always saved through "Save As": the loader simplifies the labels (e.g. full context
+        labels are reduced to the phone), overwriting the original file would lose information.
+        """
+        current = self._annotation_file
+        if current is None or current.suffix.lower() not in (".textgrid", ".json"):
+            return self.saveAs(parent)
+        return self._write(current, parent)
+
+    def saveAs(self, parent=None) -> bool:
+        parent = parent or self._file_box
+        options = QtWidgets.QFileDialog.Option.DontUseNativeDialog
+        directory = str(self._annotation_file.with_suffix(".TextGrid")) if self._annotation_file else ""
+        annotation_file, selected_filter = QtWidgets.QFileDialog.getSaveFileName(
+            parent, "Save annotation file", directory, self.FILE_FILTERS, options=options
+        )
+        if not annotation_file:
+            return False
+
+        annotation_file = pathlib.Path(annotation_file)
+        if annotation_file.suffix.lower() not in self.SERIALISERS:
+            # Use the extension of the selected filter
+            extension = selected_filter[selected_filter.index("*") + 1 : selected_filter.index(")")]
+            annotation_file = annotation_file.with_name(annotation_file.name + extension)
+        return self._write(annotation_file, parent)
+
+    def _write(self, annotation_file: pathlib.Path, parent=None) -> bool:
+        try:
+            self.serialiserFor(annotation_file).save(annotation_file, self._model)
+        except Exception as ex:
+            QtWidgets.QMessageBox.critical(parent or self._file_box, "Save annotation file", str(ex))
+            return False
+        self._annotation_file = annotation_file
+        self._wCurrentFile.setText(str(annotation_file.absolute()))
+        editor.setDirty(False)
+        return True
 
     def _save_annotation_file(self):
-        options = QtWidgets.QFileDialog.Option.DontUseNativeDialog
-        annotation_file, _ = QtWidgets.QFileDialog.getSaveFileName(
-            self._file_box,
-            "Save annotation file",
-            "",
-            "TextGrid Files (*.TextGrid);;HTK Label Files (*.lab);;JSON Files (*.json)",
-            options=options,
-        )
-        an_loader = JSONSerialiser()
-        self._wCurrentFile.setText(annotation_file)
-        an_loader.save(annotation_file, self._model)
+        self.saveAs()
 
-    def update_current_annotation(self, new_annotation=None):
-        if self._current_annotation == new_annotation:
+    def _refreshInfoBox(self):
+        interval = editor.selected_interval
+        if interval is None:
+            self._info_box.setVisible(False)
             return
 
-        # If there is already a selected annotation => unselect it
-        if self._current_annotation is not None:
-            self._current_annotation.select()
-        self._current_annotation = new_annotation
-
-        # Update infobox base on the information of the new annotation
-        if self._current_annotation is not None:
-            self._wStartTime.setText(f"{self._current_annotation._segment.start_time:.4f}")
-            self._wEndTime.setText(f"{self._current_annotation._segment.end_time:.4f}")
-            self._wLabel.setText(self._current_annotation._segment.label)
-            self._info_box.setVisible(True)
-        else:
-            self._wStartTime.setText("")
-            self._wEndTime.setText("")
-            self._wLabel.setText("")
-            self._current_annotation = None
-            self._info_box.setVisible(False)
+        # NOTE: don't override what the user is typing
+        for widget, value in [
+            (self._wStartTime, f"{interval.start_time:.4f}"),
+            (self._wEndTime, f"{interval.end_time:.4f}"),
+            (self._wLabel, interval.label),
+        ]:
+            if not widget.hasFocus():
+                widget.setText(value)
+        self._info_box.setTitle(f"Current Annotation ({editor.selected_tier})")
+        self._info_box.setVisible(True)
 
     def onTimeEdited(self):
-        if self._current_annotation is not None:
-            self._current_annotation.setBounds(float(self._wStartTime.text()), float(self._wEndTime.text()))
+        interval = editor.selected_interval
+        if interval is None:
+            return
+        try:
+            start, end = float(self._wStartTime.text()), float(self._wEndTime.text())
+        except ValueError:
+            self._refreshInfoBox()
+            return
+
+        tier_name = editor.selected_tier
+        if abs(start - interval.start_time) > 1e-6:
+            editor.moveBoundary(tier_name, interval.start_time, start)
+        if abs(end - interval.end_time) > 1e-6:
+            editor.moveBoundary(tier_name, interval.end_time, end)
+        if editor.selected_interval is interval:
+            editor.selectInterval(tier_name, interval)
+
+        # The boundaries are constrained by the neighbours: show the actual values
+        self._wStartTime.setText(f"{interval.start_time:.4f}")
+        self._wEndTime.setText(f"{interval.end_time:.4f}")
 
     def onLabelEdited(self):
-        if self._current_annotation is not None:
-            self._current_annotation.updateLabel(self._wLabel.text())
+        if editor.selected_interval is not None:
+            editor.setLabel(editor.selected_interval, self._wLabel.text())
 
     def onIPAInsert(self, ipa_symbol):
         self._wLabel.insert(ipa_symbol)
+        self.onLabelEdited()
 
     def updateTierList(self):
+        # NOTE: rebuilding the list must not be taken as a reordering by the user
+        self._list_tiers_widget.blockSignals(True)
+        self._list_tiers_widget.model().blockSignals(True)
         self._list_tiers_widget.clear()
         for tier_name in self._model.annotations.keys():
             item = QListWidgetItemHideable(self._list_tiers_widget)
             item.setText(tier_name)
+            hidden = tier_name in self._model.ignored
+            if hidden:
+                item.toggleHidden()
+            item.setBackground(QtGui.QBrush(ControlLayout.UNSELECTED_COLOR if hidden else ControlLayout.DEFAULT_COLOR))
             self._list_tiers_widget.addItem(item)
+        self._list_tiers_widget.model().blockSignals(False)
+        self._list_tiers_widget.blockSignals(False)
 
     @property
     def model(self):
@@ -447,29 +537,27 @@ class ControlLayout(QtWidgets.QVBoxLayout):
 
     def setAnnotationModel(self, annotation_model: AnnotationSet) -> None:
         self._model = annotation_model
+        editor.setModel(annotation_model)
         self.resetView()
         self.updateTierList()
 
     def loadAnnotations(self, annotation_file: pathlib.Path) -> None:
-
-        if annotation_file.name.endswith(".lab"):
-            an_loader = HTKLabelSerialiser()
-        elif annotation_file.name.endswith(".TextGrid"):
-            an_loader = TextGridSerialiser()
-        elif annotation_file.name.endswith(".json"):
-            an_loader = JSONSerialiser()
-        else:
-            raise Exception("The annotation cannot be parsed, format is unknown")
-        model = an_loader.load(annotation_file)
+        model = self.serialiserFor(annotation_file).load(annotation_file)
         self.setAnnotationModel(model)
+        self._annotation_file = annotation_file
         self._wCurrentFile.setText(str(annotation_file.absolute()))
+
+    def _structureChanged(self):
+        # e.g. undo of a tier removal
+        self.updateTierList()
+        self.resetView()
 
     def resetView(self):
         for module_handler in self.list_registered_modules:
             module_handler()
         if self._view is not None:
             self._view.clear()
-            self._view.setModel(self._model, self.update_current_annotation)
+            self._view.setModel(self._model)
 
 
 controller = ControlLayout(None)

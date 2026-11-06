@@ -7,7 +7,7 @@ from pyqtgraph.Qt import QtGui, QtWidgets
 from pyqtgraph.dockarea import Dock
 
 # SpINY
-from spiny.gui.items import SelectablePlotItem, SelectionRegion
+from spiny.gui.items import SelectablePlotItem, addPaneOverlays
 from .player import player
 
 ###############################################################################
@@ -83,7 +83,7 @@ class WavPlotWidget(pg.PlotWidget):
 
         player.add_position_handler(_update_position_handler)
         self.plotItem.addItem(v_bar)
-        self.plotItem.getViewBox().addItem(SelectionRegion(), ignoreBounds=True)  # shared selection
+        addPaneOverlays(self.plotItem.getViewBox())  # selection, cursor, boundaries
 
 
 class WavDock(Dock):

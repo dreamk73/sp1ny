@@ -25,6 +25,7 @@ from .core import selection
 from .core.wav import PlayerControllerWidget
 from .core import plugin_entry_dict
 from .annotations import controller as annotation_controller
+from .annotations.editing import editor
 from .gui.panes import PaneHeightsDialog
 from .pitch import PitchControlLayout, PitchDock, PitchExtractor
 
@@ -276,6 +277,18 @@ class GUIVisu(QtWidgets.QMainWindow):
         self.openAction.setShortcut("Ctrl+o")
         file_menu.addAction(self.openAction)
 
+        file_menu.addSeparator()
+        self.saveAnnotationAction = QtGui.QAction("&Save annotations", self)
+        self.saveAnnotationAction.setShortcut(QtGui.QKeySequence.StandardKey.Save)
+        self.saveAnnotationAction.triggered.connect(lambda: annotation_controller.save(self))
+        file_menu.addAction(self.saveAnnotationAction)
+
+        self.saveAnnotationAsAction = QtGui.QAction("Save annotations &as...", self)
+        self.saveAnnotationAsAction.setShortcut(QtGui.QKeySequence("Ctrl+Shift+S"))
+        self.saveAnnotationAsAction.triggered.connect(lambda: annotation_controller.saveAs(self))
+        file_menu.addAction(self.saveAnnotationAsAction)
+        file_menu.addSeparator()
+
         # Add exit shortcut!
         self.exitAction = QtGui.QAction(("E&xit"), self)
         self.exitAction.setShortcut(QtGui.QKeySequence("Ctrl+Q"))
@@ -284,8 +297,30 @@ class GUIVisu(QtWidgets.QMainWindow):
         file_menu.addAction(self.exitAction)
         menuBar.addMenu(file_menu)
 
+        # Edit menu: undo/redo of the annotation edits
+        edit_menu = menuBar.addMenu("&Edit")
+        self.undoAction = QtGui.QAction("&Undo", self)
+        self.undoAction.setShortcut(QtGui.QKeySequence.StandardKey.Undo)
+        self.undoAction.triggered.connect(editor.undo)
+        edit_menu.addAction(self.undoAction)
+        self.redoAction = QtGui.QAction("&Redo", self)
+        self.redoAction.setShortcuts([QtGui.QKeySequence("Ctrl+Y"), QtGui.QKeySequence("Ctrl+Shift+Z")])
+        self.redoAction.triggered.connect(editor.redo)
+        edit_menu.addAction(self.redoAction)
+        for signal in (editor.sigChanged, editor.sigStructureChanged, editor.sigDirtyChanged):
+            signal.connect(self._updateUndoActions)
+        self._updateUndoActions()
+
+        # Unsaved changes are shown in the title bar
+        editor.sigDirtyChanged.connect(self.setWindowModified)
+
         # View menu is populated once the visualisation area exists
         self._view_menu = menuBar.addMenu("&View")
+
+        help_menu = menuBar.addMenu("&Help")
+        shortcuts_action = QtGui.QAction("&Keyboard and mouse shortcuts", self)
+        shortcuts_action.triggered.connect(self.showShortcuts)
+        help_menu.addAction(shortcuts_action)
 
         ##########################################
         # Setup the toolbar
@@ -445,6 +480,22 @@ class GUIVisu(QtWidgets.QMainWindow):
         reset_action.triggered.connect(self.resetPanes)
         self._view_menu.addAction(reset_action)
 
+        # Zoom (Praat shortcuts)
+        self._view_menu.addSeparator()
+        for text, shortcut, slot in [
+            ("Zoom &in", "Ctrl+I", lambda: self.zoom(0.5)),
+            ("Zoom &out", "Ctrl+O", lambda: self.zoom(2.0)),
+            ("Zoom to &selection", "Ctrl+N", self.zoomToSelection),
+            ("Show &all", "Ctrl+A", self.zoomAll),
+        ]:
+            action = QtGui.QAction(text, self)
+            action.setShortcut(QtGui.QKeySequence(shortcut))
+            action.triggered.connect(slot)
+            self._view_menu.addAction(action)
+
+        # NOTE: Ctrl+O was "Open wav...": the zoom (Praat) takes precedence
+        self.openAction.setShortcut(QtGui.QKeySequence())
+
     def resetPanes(self):
         area = self._visualisation_area
         for name, action in self._pane_actions.items():
@@ -475,8 +526,77 @@ class GUIVisu(QtWidgets.QMainWindow):
             QtCore.QTimer.singleShot(0, self.restorePaneSettings)
 
     def closeEvent(self, ev):
+        if not annotation_controller.confirmDiscardChanges(self):
+            ev.ignore()
+            return
         self.savePaneSettings()
         super().closeEvent(ev)
+
+    def eventFilter(self, obj, ev):
+        """Give the focus to the signal panes when clicked, and forward their keys to the annotation editing"""
+        area = self._visualisation_area
+        if ev.type() == QtCore.QEvent.Type.MouseButtonPress:
+            view = obj.parent() if isinstance(obj.parent(), QtWidgets.QGraphicsView) else None
+            if view is not None and area.isAncestorOf(view):
+                view.setFocus()
+        elif ev.type() == QtCore.QEvent.Type.KeyPress and isinstance(obj, QtWidgets.QGraphicsView):
+            # NOTE: the tiers handle their keys themselves
+            if area.isAncestorOf(obj) and not area._dock_annotation.isAncestorOf(obj):
+                if area._dock_annotation.handleKey(ev):
+                    return True
+        return super().eventFilter(obj, ev)
+
+    def _updateUndoActions(self, *_):
+        self.undoAction.setEnabled(editor.canUndo())
+        self.redoAction.setEnabled(editor.canRedo())
+
+    ##########################################
+    # Zoom
+    ##########################################
+    def _timeViewBox(self):
+        return self._visualisation_area._dock_wav.wav_plot.plotItem.getViewBox()
+
+    def zoom(self, factor):
+        vb = self._timeViewBox()
+        (x_min, x_max), _ = vb.viewRange()
+        center = (x_min + x_max) / 2
+        half_width = (x_max - x_min) * factor / 2
+        vb.setXRange(center - half_width, center + half_width, padding=0)
+
+    def zoomToSelection(self):
+        if selection.range is not None:
+            self._timeViewBox().setXRange(*selection.range, padding=0)
+
+    def zoomAll(self):
+        self._timeViewBox().setXRange(0, editor.duration(), padding=0)
+
+    def showShortcuts(self):
+        rows = [
+            ("<b>Selection & playback</b>", ""),
+            ("Drag in waveform / spectrogram / pitch / tier", "Select a time range"),
+            ("Click", "Place the cursor (and select the interval or boundary in a tier)"),
+            ("Drag the edges of the selection", "Adjust the selection"),
+            ("Space", "Play the selection (or everything) / stop"),
+            ("<b>Navigation</b>", ""),
+            ("Swipe / mouse wheel", "Scroll in time"),
+            ("Cmd/Ctrl + swipe / wheel", "Zoom in time"),
+            ("Shift + drag", "Pan"),
+            ("Cmd/Ctrl+I, Cmd/Ctrl+O", "Zoom in, zoom out"),
+            ("Cmd/Ctrl+N, Cmd/Ctrl+A", "Zoom to selection, show all"),
+            ("<b>Transcription</b>", ""),
+            ("Enter", "Insert a boundary at the cursor on the selected tier"),
+            ("Type", "Edit the label of the selected interval (Enter/Tab validates, Esc cancels)"),
+            ("Double click", "Edit the label of the interval"),
+            ("Tab / Shift+Tab while editing", "Validate and edit the next / previous interval"),
+            ("Drag a boundary", "Move it"),
+            ("Shift + drag a boundary", "Also move the boundaries at the same time on the other tiers"),
+            ("Click a boundary, then Delete", "Remove it (merge the two intervals)"),
+            ("Ctrl+L / Ctrl+R", "Move the closest boundary left / right of the cursor onto the cursor"),
+            ("Cmd/Ctrl+Z, Cmd/Ctrl+Y", "Undo, redo"),
+            ("Cmd/Ctrl+S, Cmd/Ctrl+Shift+S", "Save annotations, save as"),
+        ]
+        html = "<table cellspacing='4'>" + "".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in rows) + "</table>"
+        QtWidgets.QMessageBox.information(self, "Keyboard and mouse shortcuts", html)
 
     def _updateSelectionLabel(self, time_range):
         if time_range is None:
@@ -517,7 +637,8 @@ def build_gui(app, frameshift):
 
     # Generate application (NOTE: the palette is defined in spiny.main, before any widget creation)
     win = GUIVisu(frameshift)
-    win.setWindowTitle("SpINY")
+    win.setWindowTitle("SpINY[*]")
+    app.installEventFilter(win)
 
     # Start the application
     win.show()

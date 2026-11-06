@@ -3,7 +3,7 @@ from pyqtgraph.Qt import QtGui, QtWidgets
 from pyqtgraph.dockarea import Dock
 
 from spiny.core import player
-from spiny.gui.items import SelectablePlotItem, SelectionRegion
+from spiny.gui.items import SelectablePlotItem, addPaneOverlays
 
 
 class PitchPlotWidget(pg.PlotWidget):
@@ -18,7 +18,7 @@ class PitchPlotWidget(pg.PlotWidget):
         cursor = pg.InfiniteLine(pos=0, movable=False, angle=90, pen=pg.mkPen({"color": "#F00", "width": 2}))
         player.add_position_handler(cursor.setValue)
         self.plotItem.addItem(cursor)
-        self.plotItem.getViewBox().addItem(SelectionRegion(), ignoreBounds=True)  # shared selection
+        addPaneOverlays(self.plotItem.getViewBox())  # selection, cursor, boundaries
 
     def setPitch(self, times, f0, min_f0, max_f0):
         # connect="finite" breaks the line at NaN (unvoiced) frames

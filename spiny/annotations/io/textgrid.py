@@ -43,16 +43,18 @@ class TextGridSerialiser(AnnotationSerialiser):
         """
         self.segments = dict()
         try:
-            the_tgt = tgt.io3.read_textgrid(input_file, encoding="utf-8")
+            # NOTE: the empty intervals are kept so that the tiers are contiguous (needed for editing)
+            the_tgt = tgt.io3.read_textgrid(input_file, encoding="utf-8", include_empty_intervals=True)
         except UnicodeError:
-            the_tgt = tgt.io3.read_textgrid(input_file, encoding="utf-16")
+            the_tgt = tgt.io3.read_textgrid(input_file, encoding="utf-16", include_empty_intervals=True)
 
         an_dict = dict()
         for cur_tier in the_tgt.tiers:
             annotations: List[Annotation] = []
 
             for an in cur_tier.annotations:
-                annotation: Annotation = Annotation(an.start_time, an.end_time, an.text)
+                # NOTE: tgt uses its own Time class (float subclass whose comparisons fail with None): use floats
+                annotation: Annotation = Annotation(float(an.start_time), float(an.end_time), an.text)
                 annotations.append(annotation)
 
             if annotations:
@@ -65,13 +67,17 @@ class TextGridSerialiser(AnnotationSerialiser):
         return annotation_set
 
     def save(self, output_file: pathlib.Path, annotation_set: AnnotationSet) -> None:
+        end_time = max([tier[-1].end_time for tier in annotation_set.annotations.values() if tier], default=0)
         the_textgrid = tgt.core.TextGrid()
         for tier_name, cur_tier in annotation_set.annotations.items():
-            the_tier = tgt.core.IntervalTier(start_time=0, end_time=1, name=tier_name)
+            the_tier = tgt.core.IntervalTier(start_time=0, end_time=end_time, name=tier_name)
             for cur_annotation in cur_tier:
+                # NOTE: empty intervals are implicit in tgt (gaps are filled when writing)
+                if not cur_annotation.label:
+                    continue
                 the_annotation = tgt.core.Interval(
                     start_time=cur_annotation.start_time, end_time=cur_annotation.end_time, text=cur_annotation.label
                 )
                 the_tier.add_annotation(the_annotation)
             the_textgrid.add_tier(the_tier)
-        tgt.io3.write_to_file(the_textgrid, output_file, format="long", encoding="utf8")
+        tgt.io3.write_to_file(the_textgrid, str(output_file), format="long", encoding="utf-8")

@@ -81,3 +81,19 @@ class HTKLabelSerialiser(AnnotationSerialiser):
         an_dict["default"] = annotations
         annotation_set: AnnotationSet = AnnotationSet(an_dict, set())
         return annotation_set
+
+    def save(self, output_file, annotation_set: AnnotationSet) -> None:
+        """Save the annotations in HTK label format ("start end label", times in 100 ns units)
+
+        HTK label files contain only one tier: it is an error to save several tiers.
+        """
+        tiers = [name for name in annotation_set.annotations if name not in annotation_set.ignored]
+        if len(tiers) != 1:
+            raise ValueError(f"HTK label files contain exactly one tier ({len(tiers)} visible tiers)")
+
+        with open(output_file, "w") as f_out:
+            for annotation in annotation_set.annotations[tiers[0]]:
+                start = int(round(annotation.start_time * HTK_UNIT))
+                end = int(round(annotation.end_time * HTK_UNIT))
+                label = annotation.label.strip() or "sil"
+                f_out.write(f"{start} {end} {label}\n")
