@@ -29,6 +29,8 @@ if not QtWidgets.QApplication.instance():
     APP = QtWidgets.QApplication(["SpINY"])
 else:
     APP = QtWidgets.QApplication.instance()
+APP.setOrganizationName("SpINY")  # used by QSettings to store user preferences
+APP.setApplicationName("SpINY")
 
 try:
     from spiny.annotations import load_annotations

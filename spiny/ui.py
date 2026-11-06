@@ -25,9 +25,10 @@ from .core import player
 from .core.wav import PlayerControllerWidget
 from .core import plugin_entry_dict
 from .annotations import controller as annotation_controller
+from .gui.panes import PaneHeightsDialog
+from .pitch import PitchControlLayout, PitchDock, PitchExtractor
 
 import spiny.plugins  # NOTE: we can't use relative import as the prefix is used to validate the plugins
-
 
 #####################################################################################################
 # Classes
@@ -90,14 +91,110 @@ class VisualisationArea(DockArea):
             "Annotations", (950, 20), self._dock_wav.wav_plot
         )  # Size doesn't seem to affect anything
 
-        # Define the label on wav plots
-        self._dock_wav.wav_plot.setLabel("bottom", "Time", units="s")
+        # Generate pitch part (hidden by default, extracted when first shown)
+        self.logger.debug("Plot pitch part")
+        self.pitch_extractor = PitchExtractor()
+        self._dock_pitch = PitchDock("Pitch", (950, 100), self.pitch_extractor, self._dock_wav.wav_plot)
 
-        # - Add docks
+        # Define the label on wav plots
+        # Time ruler on top of the waveform, which is the top pane
+        self._dock_wav.wav_plot.setLabel("top", "Time", units="s")
+        self._dock_wav.wav_plot.hideAxis("bottom")
+
+        # - Add docks (top to bottom: waveform, data, pitch, annotations)
         self.logger.debug("Add docks to the area")
         self.addDock(self._dock_wav, "left")
-        self.addDock(self._dock_annotation, "top", self._dock_wav)
-        self.addDock(self._dock_coef, "top", self._dock_annotation)
+        self.addDock(self._dock_coef, "bottom", self._dock_wav)
+        self.addDock(self._dock_pitch, "bottom", self._dock_coef)
+        self.addDock(self._dock_annotation, "bottom", self._dock_pitch)
+
+        # Pane management
+        self.panes = {
+            "Waveform": self._dock_wav,
+            "Data": self._dock_coef,
+            "Pitch": self._dock_pitch,
+            "Annotations": self._dock_annotation,
+        }
+        self._pane_heights = dict(self.DEFAULT_PANE_HEIGHTS)
+        self._fit_to_window = True
+        self._dock_pitch.hide()
+
+    ##########################################
+    # Pane visibility and heights
+    ##########################################
+    MIN_PANE_HEIGHT = 40
+    DEFAULT_PANE_HEIGHTS = {"Waveform": 150, "Data": 300, "Pitch": 150, "Annotations": 120}
+
+    def isPaneVisible(self, name):
+        # NOTE: isHidden() reflects the explicit flag, even before the window is shown
+        return not self.panes[name].isHidden()
+
+    def setPaneVisible(self, name, visible):
+        if visible == self.isPaneVisible(name):
+            return
+        if not visible:
+            self._pane_heights.update(self._currentPaneHeights())
+            self.panes[name].hide()
+        else:
+            self.panes[name].show()
+        self.applyPaneHeights()
+
+    def paneHeights(self):
+        """Heights of all panes: the current one for visible panes, the last known one for hidden panes"""
+        heights = dict(self._pane_heights)
+        heights.update(self._currentPaneHeights())
+        return heights
+
+    def fitToWindow(self):
+        return self._fit_to_window
+
+    def setPaneHeights(self, heights, fit_to_window):
+        self._pane_heights.update({n: max(int(h), self.MIN_PANE_HEIGHT) for n, h in heights.items()})
+        self._fit_to_window = fit_to_window
+        self.applyPaneHeights()
+
+    def applyPaneHeights(self):
+        """Apply the stored heights to the visible panes.
+
+        In "fit to window" mode, the heights are used as proportions. Otherwise, the area gets
+        exactly the height required by the panes (the enclosing scroll area takes care of overflow).
+        """
+        splitter = self._paneSplitter()
+        visible = [n for n in self.panes if self.isPaneVisible(n)]
+        if splitter is None or not visible:
+            return
+
+        if self._fit_to_window:
+            self.setMinimumHeight(0)
+            self.setMaximumHeight(16777215)  # QWIDGETSIZE_MAX (not exported by PySide6)
+        else:
+            margin = max(self.height() - splitter.height(), 0)
+            total = sum(self._pane_heights[n] for n in visible) + splitter.handleWidth() * (len(visible) - 1)
+            self.setFixedHeight(total + margin)
+
+        # Let the new geometry propagate before distributing the space between panes
+        QtCore.QTimer.singleShot(0, self._applySplitterSizes)
+
+    def _applySplitterSizes(self):
+        splitter = self._paneSplitter()
+        if splitter is None:
+            return
+        sizes = splitter.sizes()
+        for name, dock in self.panes.items():
+            index = splitter.indexOf(dock)
+            if index >= 0 and self.isPaneVisible(name):
+                sizes[index] = self._pane_heights[name]
+        splitter.setSizes(sizes)
+
+    def _paneSplitter(self):
+        """The vertical splitter containing the panes (None if the user re-arranged the docks)"""
+        container = self._dock_wav.container()
+        if isinstance(container, QtWidgets.QSplitter) and all(d.container() is container for d in self.panes.values()):
+            return container
+        return None
+
+    def _currentPaneHeights(self):
+        return {n: d.height() for n, d in self.panes.items() if self.isPaneVisible(n) and d.height() > 0}
 
     def selectPlugin(self, controller):
         controller.setWavPlot(self._dock_wav.wav_plot)
@@ -144,6 +241,9 @@ class GUIVisu(QtWidgets.QMainWindow):
         file_menu.addAction(self.exitAction)
         menuBar.addMenu(file_menu)
 
+        # View menu is populated once the visualisation area exists
+        self._view_menu = menuBar.addMenu("&View")
+
         ##########################################
         # Setup the toolbar
         ##########################################
@@ -162,8 +262,15 @@ class GUIVisu(QtWidgets.QMainWindow):
         # Define the left part of the window
         ##########################################
         self._visualisation_area = VisualisationArea(frameshift)
+        # NOTE: the scroll area only matters when panes have fixed heights exceeding the window
+        self._visualisation_scroll = QtWidgets.QScrollArea()
+        self._visualisation_scroll.setWidgetResizable(True)
+        self._visualisation_scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self._visualisation_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._visualisation_scroll.setWidget(self._visualisation_area)
         left_layout = QtWidgets.QVBoxLayout()
-        left_layout.addWidget(self._visualisation_area)
+        left_layout.addWidget(self._visualisation_scroll)
+        self._populateViewMenu()
 
         ##########################################
         # Define the right part of the window
@@ -237,6 +344,13 @@ class GUIVisu(QtWidgets.QMainWindow):
         self._audio_layout = audio_controller
         tab3.setLayout(self._audio_layout)
 
+        tab4 = QtWidgets.QWidget()
+        tabs.addTab(tab4, "Pitch")
+        self._pitch_layout = PitchControlLayout(
+            self._visualisation_area.pitch_extractor, self._visualisation_area._dock_pitch
+        )
+        tab4.setLayout(self._pitch_layout)
+
         right_layout.addWidget(tabs)
 
         ##########################################
@@ -257,6 +371,61 @@ class GUIVisu(QtWidgets.QMainWindow):
         # NOTE: think about a configuration bit?
         self.selectPlugin(self._plugin_list.currentText())
         self.selectColorMap(self._cmap_list.currentText())
+
+    ##########################################
+    # Panes (View menu + persistence)
+    ##########################################
+    def _populateViewMenu(self):
+        area = self._visualisation_area
+        self._pane_actions = {}
+        for name in area.panes:
+            action = QtGui.QAction(name, self, checkable=True)
+            action.setChecked(area.isPaneVisible(name))
+            action.toggled.connect(lambda checked, n=name: area.setPaneVisible(n, checked))
+            self._view_menu.addAction(action)
+            self._pane_actions[name] = action
+
+        self._view_menu.addSeparator()
+        heights_action = QtGui.QAction("Pane &heights...", self)
+        heights_action.triggered.connect(lambda: PaneHeightsDialog(area, self).exec())
+        self._view_menu.addAction(heights_action)
+
+        reset_action = QtGui.QAction("&Reset pane layout", self)
+        reset_action.triggered.connect(self.resetPanes)
+        self._view_menu.addAction(reset_action)
+
+    def resetPanes(self):
+        area = self._visualisation_area
+        for name, action in self._pane_actions.items():
+            action.setChecked(name != "Pitch")
+        area.setPaneHeights(area.DEFAULT_PANE_HEIGHTS, fit_to_window=True)
+
+    def restorePaneSettings(self):
+        area = self._visualisation_area
+        settings = QtCore.QSettings()
+        for name, action in self._pane_actions.items():
+            visible = settings.value(f"panes/{name}/visible", area.isPaneVisible(name), type=bool)
+            action.setChecked(visible)
+        heights = {name: settings.value(f"panes/{name}/height", h, type=int) for name, h in area.paneHeights().items()}
+        area.setPaneHeights(heights, settings.value("panes/fit_to_window", True, type=bool))
+
+    def savePaneSettings(self):
+        area = self._visualisation_area
+        settings = QtCore.QSettings()
+        for name, height in area.paneHeights().items():
+            settings.setValue(f"panes/{name}/visible", area.isPaneVisible(name))
+            settings.setValue(f"panes/{name}/height", height)
+        settings.setValue("panes/fit_to_window", area.fitToWindow())
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if not getattr(self, "_pane_settings_restored", False):
+            self._pane_settings_restored = True
+            QtCore.QTimer.singleShot(0, self.restorePaneSettings)
+
+    def closeEvent(self, ev):
+        self.savePaneSettings()
+        super().closeEvent(ev)
 
     def openFile(self):
         options = QtWidgets.QFileDialog.Option.DontUseNativeDialog
