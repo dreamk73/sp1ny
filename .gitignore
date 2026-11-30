@@ -32,3 +32,6 @@ share/python-wheels/
 *.egg
 MANIFEST
 .venv/
+
+# Claude Code personal settings
+.claude/settings.local.json
