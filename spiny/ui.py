@@ -605,6 +605,28 @@ class GUIVisu(QtWidgets.QMainWindow):
     def zoomAll(self):
         self._timeViewBox().setXRange(0, editor.duration(), padding=0)
 
+    def selectAndShow(self, start, end, context=0.5):
+        """Select [start, end] and zoom to it with some context (in seconds) on both sides
+
+        NOTE: delayed so that it happens after the pane settings are restored (see showEvent)
+        """
+
+        def apply():
+            duration = editor.duration()
+            lo, hi = sorted((start, end))
+            lo, hi = max(lo, 0.0), min(hi, duration)
+            if hi <= lo:
+                # Nothing of the requested interval is in the signal (e.g. a match on a shorter wav)
+                logging.getLogger("GUIVisu").warning(
+                    "The selection %s-%s s is outside the signal (0-%.3f s)", start, end, duration
+                )
+                self.zoomAll()
+                return
+            selection.set(lo, hi)
+            self._timeViewBox().setXRange(max(lo - context, 0.0), min(hi + context, duration), padding=0)
+
+        QtCore.QTimer.singleShot(0, lambda: QtCore.QTimer.singleShot(0, apply))
+
     def showShortcuts(self):
         rows = [
             ("<b>Selection & playback</b>", ""),
@@ -668,12 +690,14 @@ class GUIVisu(QtWidgets.QMainWindow):
         self._visualisation_area.updateColorMap(cmap_name)
 
 
-def build_gui(app, frameshift):
+def build_gui(app, frameshift, initial_selection=None):
 
     # Generate application (NOTE: the palette is defined in spiny.main, before any widget creation)
     win = GUIVisu(frameshift)
     win.setWindowTitle("SpINY[*]")
     app.installEventFilter(win)
+    if initial_selection is not None:
+        win.selectAndShow(*initial_selection)
 
     # Start the application
     win.show()

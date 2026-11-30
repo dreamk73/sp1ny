@@ -46,6 +46,7 @@ dev = ["pre-commit", "black", "flake8"]
 
 [project.scripts]
 spiny = "spiny.main:main"
+spiny-search = "spiny.search:main"
 
 [project.urls]
 "Homepage" = "https://github.com/sigmedia/spiny-toolkit"

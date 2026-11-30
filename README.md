@@ -46,6 +46,19 @@ spiny -w examples/arctic_a0002.wav
 spiny -w examples/arctic_a0002.wav -a examples/arctic_a0002.lab
 ```
 
+### Searching a TextGrid dataset
+
+```sh
+spiny-search path/to/textgrids -p '^the$' -i            # GUI; double-click/Enter opens the match in SpINY
+spiny-search path/to/textgrids -p 'of the' --phrase --no-gui > matches.tsv
+```
+
+- the regex is applied to the tiers whose name matches `-t` (default `^words?$`); `--phrase` matches across consecutive words
+- matching is case-sensitive unless `-i`; in the GUI, `-i`/`--no-ignore-case` and `--phrase`/`--no-phrase` override the last settings used
+- the wav is looked up next to the TextGrid, then at the same relative path in `-a AUDIO_DIR`, then by basename in `-a AUDIO_DIR` (default: the dataset directory) if only one wav has that name; matches without a wav are greyed out
+- the results (and the TSV) include the tier of each match
+- `spiny -s START END` opens SpINY with that interval selected and zoomed in
+
 ### With raw coefficients
 
 ```sh

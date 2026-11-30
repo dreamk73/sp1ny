@@ -151,6 +151,15 @@ def define_argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("-f", "--frameshift", default=5, type=float, help="The frameshift in milliseconds")
     parser.add_argument("-w", "--wav_file", default="", required=True, type=str, help="The wave file")
+    parser.add_argument(
+        "-s",
+        "--select",
+        nargs=2,
+        type=float,
+        default=None,
+        metavar=("START", "END"),
+        help="Time interval (in seconds) to select and zoom to at startup",
+    )
 
     # Return parser
     return parser
@@ -186,7 +195,7 @@ def main():
 
     # Generate window
     logger.info("Rendering")
-    build_gui(APP, args.frameshift)
+    build_gui(APP, args.frameshift, initial_selection=args.select)
 
 
 ###############################################################################
