@@ -21,17 +21,21 @@ class Selection(QtCore.QObject):
     def range(self) -> Optional[Tuple[float, float]]:
         return self._range
 
-    def set(self, start: float, end: float) -> None:
+    @staticmethod
+    def clamped(start: float, end: float) -> Optional[Tuple[float, float]]:
+        """The range that set(start, end) would store: ordered and kept within the signal, or None if empty"""
         start, end = sorted((float(start), float(end)))
-
-        # Keep the selection within the signal
         if getattr(player, "_wav", None) is not None:
             duration = player._wav.shape[0] / player._sampling_rate
             start, end = max(start, 0.0), min(end, duration)
+        return (start, end) if end > start else None
 
-        if end <= start:
+    def set(self, start: float, end: float) -> None:
+        clamped = self.clamped(start, end)
+        if clamped is None:
             self.clear()
             return
+        start, end = clamped
         if self._range == (start, end):
             return
 

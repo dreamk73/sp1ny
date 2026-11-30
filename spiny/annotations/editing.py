@@ -182,8 +182,17 @@ class AnnotationEditor(QtCore.QObject):
 
     def _onSelectionChanged(self, time_range):
         # The interval is not selected anymore if the time selection changed (e.g. drag in the waveform)
+        # Compare with the interval as the selection stores it (kept within the signal), otherwise an
+        # interval ending after the end of the wav would be deselected as soon as it is selected
         ann = self.selected_interval
-        if ann is not None and (time_range is None or time_range != (ann.start_time, ann.end_time)):
+        if ann is None:
+            return
+        expected = selection.clamped(ann.start_time, ann.end_time)
+        if expected is None or time_range is None:
+            same = expected is None and time_range is None
+        else:
+            same = abs(time_range[0] - expected[0]) <= EPS and abs(time_range[1] - expected[1]) <= EPS
+        if not same:
             self.selected_interval = None
             self.sigSelectionChanged.emit()
 
